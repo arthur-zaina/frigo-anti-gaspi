@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frigo anti-gaspi</title>
+<meta name="description" content="Notez vos aliments et leur date de péremption, cuisinez d'abord ce qui périme, et comparez les derniers prix relevés par enseigne avec Open Prices.">
+<meta name="claude:search" content="Application web anti-gaspillage avec un en-tête et un menu : on note ses aliments et leur date de péremption, ceux à finir en priorité s'affichent en haut. Elle propose des fiches recettes avec ce qu'on a, liste les ingrédients manquants et affiche un ticket de courses avec des prix indicatifs par enseigne, source et date. Style éditorial, comme un magazine de cuisine.">
+<style>
+/* VOICE: un magazine de cuisine pratique, net et franc, sans gadgets
+   IDEA: la porte du frigo et sa liste « à finir », puis des fiches recettes et un ticket de caisse
+   PICTURE: le bandeau tomate avec la liste vivante de ce qu'il faut finir en premier
+   COLOUR and TYPE: blanc, encre presque noire, tomate en aplat, vert sapin en appui ; Fraunces pour les titres, Inter pour le texte
+   LAYOUT: barre de menu fixe, bandeau d'accueil, frigo (formulaire + liste), recettes, courses, pied de page avec les sources
+*/
+@font-face{font-family:Fraunces;font-weight:600;font-style:normal;font-display:swap;src:url(fonts/fraunces-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Fraunces;font-weight:700;font-style:normal;font-display:swap;src:url(fonts/fraunces-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:400;font-style:normal;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-style:normal;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-style:normal;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#eceef0);--mut:light-dark(#62686f,#a2a9b1);
+--line:light-dark(#e4e1dc,#2c3035);--soft:light-dark(#f5f3ef,#1b1e21);--tom:#e9462a;--tomD:#c8341b;--pine:light-dark(#1d5c46,#6cc3a0);--yolk:#f6c33b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(34px,4.8vw,52px)}h2{font-size:clamp(28px,3.2vw,36px)}h3{font-size:20px;font-weight:600}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding:clamp(36px,5vw,64px) 0}
+input,button{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 18px;border-radius:4px;border:0;cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
+a{color:inherit}
+
+/* En-tête */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:24px;min-height:64px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 21px Fraunces,serif;white-space:nowrap}
+.logo svg{width:30px;height:30px;flex:none}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav a{text-decoration:none;padding:10px 12px;border-radius:4px;color:var(--mut);font-weight:500;white-space:nowrap}
+nav a:hover{color:var(--ink);background:var(--soft)}nav a.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--tom)}
+nav a b{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:var(--tom);color:#fff;font-size:12px;text-align:center}
+.cta{background:var(--ink);color:var(--bg);white-space:nowrap;text-decoration:none;padding:10px 16px;border-radius:4px;font-weight:600}
+@media(max-width:760px){.top .wrap{flex-wrap:wrap;gap:0 12px;padding-top:6px}.cta{display:none}nav{margin-left:0;width:100%;order:3;margin-bottom:2px}nav a{padding:8px 10px}}
+
+/* Accueil */
+.hero{background:var(--tom);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:start;padding-top:clamp(36px,5vw,64px);padding-bottom:clamp(36px,5vw,64px)}
+.hero p{font-size:18px;max-width:46ch;margin:16px 0 0;color:#fff3ef}
+.hero .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.btnW{background:#fff;color:var(--tomD)}.btnO{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
+.prio{background:#fff;color:#16181b;border-radius:6px;padding:20px 22px}
+.prio h2{font-size:22px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.prio h2 span{font:500 14px Inter,sans-serif;color:#62686f}
+.prio ol{list-style:none;margin:12px 0 0;padding:0}
+.prio li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:11px 0;border-top:1px solid #ece9e4;align-items:baseline}
+.prio li b{font:700 16px Fraunces,serif;white-space:nowrap}.prio .r{color:var(--tomD)}.prio .y{color:#a6740a}.prio .g{color:#1d5c46}
+.prio small{color:#62686f}
+.prio .none{color:#62686f;padding:14px 0 4px;border-top:1px solid #ece9e4}
+
+/* Frigo */
+.cols{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.kicker{color:var(--mut);margin:8px 0 22px;max-width:62ch}
+.formBox{border:1px solid var(--line);border-radius:6px;padding:20px;position:sticky;top:84px}
+@media(max-width:860px){.formBox{position:static}}
+.formBox h3{margin-bottom:6px}
+label{font-size:14px;font-weight:600;display:block;margin:12px 0 4px}
+input{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+input:focus{border-color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+.btnP{width:100%;margin-top:16px;background:var(--tom);color:#fff}.btnP:hover{background:var(--tomD)}
+.quick{margin-top:18px;font-size:14px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:36px;padding:4px 10px;font-size:14px;font-weight:500;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.chips button:hover{border-color:var(--ink)}
+.status{font-size:13px;color:var(--mut);margin-top:14px}
+.group{margin-bottom:28px}
+.group h3{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.group h3 span{font:500 14px Inter,sans-serif;color:var(--mut)}
+.it{display:grid;grid-template-columns:84px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.it .d{font:700 16px Fraunces,serif;white-space:nowrap}.it .d.r{color:var(--tom)}.it .d.y{color:light-dark(#a6740a,#f6c33b)}.it .d.g{color:var(--pine)}.it .d.x{color:var(--mut);text-decoration:line-through}
+.it b{font-weight:600}.it small{display:block;color:var(--mut);font-size:13px}
+.it .q{color:var(--mut);font-size:14px;white-space:nowrap}
+.del{background:transparent;color:var(--mut);padding:0 8px;min-width:44px;font-weight:500;font-size:14px}
+.del:hover{color:var(--tom)}
+@media(max-width:600px){.it{grid-template-columns:70px minmax(0,1fr) auto}.it .q{display:none}}
+.empty{border:1px dashed var(--line);border-radius:6px;padding:32px 20px;text-align:center;color:var(--mut)}
+.empty button{margin-top:14px;background:var(--ink);color:var(--bg)}
+
+/* Recettes */
+.recBand{background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.rec{background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:10px}
+.pic{margin:-22px -22px 6px;aspect-ratio:16/10;overflow:hidden;background:var(--soft);border-bottom:1px solid var(--line)}.pic svg{display:block;width:100%;height:100%;transition:transform .4s}
+@media(prefers-reduced-motion:no-preference){.rec:hover .pic svg{transform:scale(1.04)}}
+.rec .cat{font-size:13px;font-weight:600;color:var(--pine)}
+.rec h3{font-size:23px}
+.rec .meta{font-size:14px;color:var(--mut)}.rec .meta b{color:var(--tom);font-weight:600}
+.ings{list-style:none;margin:2px 0 0;padding:0;font-size:15px;columns:2;column-gap:16px}
+.ings li{padding:2px 0;break-inside:avoid}.ings .ok::before{content:"✓ ";color:var(--pine);font-weight:700}.ings .urg{font-weight:600}
+.ings .no{color:var(--mut)}.ings .no::before{content:"+ ";font-weight:700}
+details summary{cursor:pointer;font-weight:600;font-size:14px}details ol{padding-left:20px;margin:6px 0 0;font-size:15px}
+.cook{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.cook:hover{background:var(--ink);color:var(--bg)}.rec.sel .cook{background:var(--tom);border-color:var(--tom);color:#fff}
+.rec.sel{box-shadow:inset 0 0 0 2px var(--tom)}
+
+/* Courses */
+.shopGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:860px){.shopGrid{grid-template-columns:minmax(0,1fr)}}
+.notice{background:light-dark(#fdf1cf,#3a3014);border-radius:4px;padding:12px 14px;font-size:15px;margin-top:18px}
+.rules{font-size:14px;color:var(--mut);margin-top:16px}
+.ticket{background:#fffdf8;color:#16181b;padding:24px clamp(14px,3vw,26px) 34px;position:relative;border:1px solid #e4e1dc;border-bottom:0}
+.ticket::after{content:"";position:absolute;left:-1px;right:-1px;bottom:0;height:10px;background:radial-gradient(circle at 10px 10px,var(--bg) 8.5px,transparent 9px) 0 0/20px 10px repeat-x}
+.ticket h3{text-align:center;font-size:22px}.ticket .sub{text-align:center;font-size:13px;color:#6b7280;margin:4px 0 14px;border-bottom:2px dashed #d6d3cc;padding-bottom:12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:8px;border-bottom:1px dashed #e2ddd2;text-align:left;vertical-align:top}
+th{font-size:13px;color:#6b7280;font-weight:600}td.n,th.n{text-align:right;white-space:nowrap}td small{display:block;color:#7b818b;font-size:12px;white-space:nowrap}
+tfoot td{font:700 17px Fraunces,serif;border-bottom:0;padding-top:12px}tfoot td small{font-family:Inter,sans-serif;font-weight:400}
+.art{padding:12px 0;border-bottom:1px dashed #e2ddd2}.art:last-child{border-bottom:0}
+.ah{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ah b{font:600 18px Fraunces,serif}.ah small{color:#7b818b;font-size:13px}
+.offers{list-style:none;margin:6px 0 0;padding:0}.offers li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:5px 0}
+.offers .p{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.offers small{grid-column:1/-1;color:#7b818b;font-size:12px}
+.offers li:first-child .p{color:#1d5c46}
+.ticket .empty{color:#6b7280;border-color:#e4e1dc}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}}
+
+footer{background:#16181b;color:#c9cdd2;font-size:14px}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;padding-top:36px;padding-bottom:36px}
+footer .logo{color:#fff}footer p{margin:0 0 8px}
+@media(max-width:700px){footer .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}
+.sheet[hidden]{display:none}
+.sbar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+.sbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.back{background:transparent;color:var(--ink);padding:8px 0;font-weight:600}.back:hover{color:var(--tom)}
+.stop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.shero{aspect-ratio:16/10;width:100%;overflow:hidden;border-radius:6px;background:var(--soft)}.shero svg{display:block;width:100%;height:100%}
+@media(max-width:760px){.stop{grid-template-columns:minmax(0,1fr)}.shero{order:-1}}
+.shead{padding:28px 0 8px}.shead .cat{font-size:14px;font-weight:600;color:var(--pine)}
+.shead h1{margin:6px 0 12px}.shead p{font-size:18px;max-width:62ch;margin:0;color:var(--mut)}
+.facts{display:flex;flex-wrap:wrap;gap:0;margin:22px 0 6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.facts div{padding:12px 22px 12px 0;margin-right:22px;border-right:1px solid var(--line)}.facts div:last-child{border-right:0}
+.facts small{display:block;font-size:13px;color:var(--mut)}.facts b{font:600 19px Fraunces,serif;white-space:nowrap}
+.sgrid{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:clamp(24px,5vw,64px);padding:26px 0 56px;align-items:start}
+@media(max-width:820px){.sgrid{grid-template-columns:minmax(0,1fr)}}
+.sgrid h2{font-size:26px;margin-bottom:12px}
+.ingl{list-style:none;margin:0;padding:0}.ingl li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.ingl .k{font-weight:700}.ingl .ok .k{color:var(--pine)}.ingl .no .k{color:var(--mut)}.ingl .no span{color:var(--mut)}
+.ingl em{font-style:normal;font-size:14px;color:var(--mut);white-space:nowrap}.ingl .u em{color:var(--tom);font-weight:600}
+.pant{font-size:14px;color:var(--mut);margin:12px 0 0}
+.steps{list-style:none;counter-reset:s;margin:0;padding:0}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line);font-size:17px;max-width:68ch}
+.steps li::before{content:counter(s);font:700 26px/1 Fraunces,serif;color:var(--tom)}
+.tip{margin-top:24px;background:light-dark(#eaf3ee,#16261f);border-radius:6px;padding:16px 18px;max-width:68ch}.tip b{display:block;font:600 18px Fraunces,serif;margin-bottom:4px;color:var(--pine)}
+.sact{margin-top:18px}.sact button{background:var(--tom);color:#fff}.sact button.done{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.recBtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.see{background:var(--ink);color:var(--bg)}
+.rec .pic,.rec h3{cursor:pointer}.rec h3:hover{color:var(--tom)}
+.scan{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.scan[hidden]{display:none}
+.scanBtn{width:100%;background:transparent;color:var(--ink);border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;gap:8px}
+.scanBtn:hover{background:var(--ink);color:var(--bg)}
+.scan p{font-size:13px;color:var(--mut);margin:6px 0 0}
+.rev{position:fixed;inset:0;z-index:30;background:rgba(10,12,14,.55);display:grid;place-items:center;padding:16px}
+.rev[hidden]{display:none}
+.revBox{background:var(--bg);color:var(--ink);width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;border-radius:8px;padding:22px}
+.revHead{display:flex;gap:16px;align-items:flex-start}.revHead img{width:72px;height:96px;object-fit:cover;border-radius:4px;border:1px solid var(--line);flex:none}
+.revHead h2{font-size:26px}.revHead p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.revList{list-style:none;margin:16px 0 0;padding:0}
+.revList li{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.revList li.off{opacity:.45}.revList input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--tom)}
+.revList input{min-height:40px;padding:6px 8px}
+.revList .hd{font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink)}
+@media(max-width:600px){.revList li{grid-template-columns:28px minmax(0,1fr) 140px}.revList .q{display:none}}
+.revOther{font-size:14px;color:var(--mut);margin:12px 0 0}
+.revAct{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:18px}
+.revAct .ok{background:var(--tom);color:#fff}.revAct .no{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--tom);border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.legalBox{border-top:1px solid #2c3035;margin-top:8px}.legalBox summary{cursor:pointer;color:#fff;padding:14px 0;font-weight:600}.legalBox h3{color:#fff;font-size:17px;margin:16px 0 6px}.legalBox p{max-width:80ch}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#16181b;color:#fff;padding:8px 8px 8px 16px;border-radius:6px;display:none;gap:12px;align-items:center;z-index:9}
+.toast.on{display:flex}.toast button{background:var(--yolk);color:#2a2100;min-height:38px}
+@media(prefers-reduced-motion:no-preference){.it{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateX(-6px)}}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="2" width="20" height="28" rx="3" fill="#e9462a"/><path d="M6 13h20" stroke="#fff" stroke-width="2"/><rect x="9" y="6" width="2" height="4" rx="1" fill="#fff"/><rect x="9" y="16" width="2" height="6" rx="1" fill="#fff"/><path d="M19 22c0-4 3-6 5-6 0 4-2 6-5 6z" fill="#f6c33b"/></svg>Frigo anti-gaspi</a>
+  <nav id="nav" aria-label="Menu principal">
+    <a href="#frigo">Mon frigo <b id="navN">0</b></a>
+    <a href="#recettes">Recettes</a>
+    <a href="#courses">Courses <b id="navC">0</b></a>
+    <a href="#sources">Prix et sources</a>
+  </nav>
+  <a class="cta" href="#ajouter">Ajouter un aliment</a>
+</div></header>
+
+<main>
+<section class="hero" id="accueil"><div class="wrap">
+  <div>
+    <h1>Finissez ce qui est au frigo avant de racheter.</h1>
+    <p id="heroTxt">Notez vos aliments et leur date : l'appli vous dit quoi manger en premier et quelles recettes en tirer.</p>
+    <div class="acts"><a class="btnW" href="#ajouter" style="text-decoration:none;padding:12px 18px;border-radius:4px;font-weight:600">Ajouter un aliment</a><a class="btnO" href="#recettes" style="text-decoration:none;padding:11px 18px;border-radius:4px;font-weight:600">Voir les recettes</a></div>
+  </div>
+  <div class="prio"><h2>À finir en priorité <span id="prioN"></span></h2><ol id="prio"></ol></div>
+</div></section>
+
+<section class="band" id="frigo"><div class="wrap">
+  <h2>Mon frigo</h2>
+  <p class="kicker">Rangé par date, du plus urgent au plus tranquille.</p>
+  <div class="cols">
+    <div class="formBox" id="ajouter">
+      <h3>Ajouter un aliment</h3>
+      <form id="addForm" autocomplete="off">
+        <label for="fNom">Aliment</label><input id="fNom" list="ingList" required placeholder="ex. yaourt">
+        <div class="row2">
+          <div><label for="fQte">Quantité</label><input id="fQte" placeholder="ex. 4"></div>
+          <div><label for="fDate">Périme le</label><input id="fDate" type="date" required></div>
+        </div>
+        <button class="btnP" type="submit">Ajouter au frigo</button>
+      </form>
+      <datalist id="ingList"></datalist>
+      <div class="quick">Ajout rapide, périme dans 5 jours :</div>
+      <div class="chips" id="chips"></div>
+      <div class="scan" id="scan" hidden>
+        <button class="scanBtn" id="scanBtn" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 7h6M9 11h6M9 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Scanner un ticket de caisse</button>
+        <input id="scanFile" type="file" accept="image/*" capture="environment" hidden>
+        <p>Prenez en photo votre ticket : les aliments sont reconnus, vous vérifiez, puis ils rejoignent le frigo.</p>
+      </div>
+      <div class="status" id="status">Enregistré dans ce navigateur.</div>
+    </div>
+    <div id="shelves"></div>
+  </div>
+</div></section>
+
+<section class="band recBand" id="recettes"><div class="wrap">
+  <h2>Recettes avec ce que j'ai</h2>
+  <p class="kicker">En tête, celles qui utilisent ce qui périme le plus tôt. Calcul : un aliment utilisé vaut 3 points s'il périme d'ici demain, 2 d'ici 3 jours, 1 d'ici 7 jours, 0,5 au-delà ; un ingrédient manquant retire 1,5 point. Sel, poivre et huile sont supposés au placard.</p>
+  <div class="recs" id="recs"></div>
+</div></section>
+
+<section class="band" id="courses"><div class="wrap shopGrid">
+  <div id="sources">
+    <h2>Mes courses</h2>
+    <p class="kicker" style="margin-bottom:0">Choisissez « Ajouter aux courses » sur une recette : ce qui manque arrive ici, avec les derniers prix relevés par enseigne.</p>
+    <div class="notice" id="pxState">Les prix viennent d'<a href="https://prices.openfoodfacts.org">Open Prices</a>, une base collaborative : des particuliers y saisissent les prix vus en magasin. Certains articles n'ont donc pas encore de relevé.</div>
+    <p class="rules"><b>Prix indicatifs, à vérifier en magasin.</b> Chaque prix affiche sa source et sa date de relevé. Pour chaque article, on garde le relevé le plus récent de chaque enseigne en France sur les 12 derniers mois, puis on trie du moins cher au plus cher à unité égale (au kilo, à la pièce, ou par produit emballé dont le format est indiqué). Aucune enseigne n'est favorisée ni rémunérée.</p>
+  </div>
+  <div class="ticket"><h3>Prix relevés</h3><div class="sub">Prix indicatifs, à vérifier en magasin</div><div id="shop"></div></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <div><a class="logo" href="#accueil">Frigo anti-gaspi</a><p style="margin-top:10px">Première version. Vos aliments restent dans votre navigateur.</p></div>
+  <div>
+    <p>Recettes et illustrations des plats créées pour l'appli. <a href="#mentions" onclick="document.getElementById('mentions').open=true">Mentions légales et confidentialité</a>. Prix : <a href="https://prices.openfoodfacts.org">Open Prices</a>, un projet <a href="https://world.openfoodfacts.org">Open Food Facts</a>, données sous licence <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>. Vous pouvez y ajouter vos propres relevés.</p>
+    <p>Prix indicatifs, à vérifier en magasin. Aucune enseigne n'est favorisée.</p>
+  </div>
+  <details class="legalBox" id="mentions" style="grid-column:1/-1"><summary>Mentions légales et confidentialité</summary>
+    <h3>Éditeur et hébergement</h3>
+    <p>Site personnel édité par un particulier, à titre non professionnel et non commercial. Hébergement : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (GitHub Pages). Contact : via la page du projet sur GitHub.</p>
+    <h3>Vos données</h3>
+    <p>L'appli ne crée aucun compte et n'utilise ni cookie, ni mesure d'audience, ni publicité. Votre liste d'aliments et vos recettes choisies sont enregistrées uniquement dans votre navigateur (stockage local) et ne sont envoyées à personne. Vous pouvez les effacer à tout moment en supprimant les données du site dans votre navigateur.</p>
+    <p>Pour fonctionner, la page contacte deux services tiers, qui reçoivent alors votre adresse IP comme tout site consulté : Open Prices (prices.openfoodfacts.org), uniquement pour afficher les prix des articles de votre liste de courses, sans transmettre votre liste d'aliments ; et jsDelivr (cdn.jsdelivr.net), uniquement si vous utilisez le scan de ticket, pour télécharger le module de lecture. La photo du ticket est lue sur votre appareil et n'est envoyée nulle part.</p>
+    <h3>Prix</h3>
+    <p>Les prix proviennent d'Open Prices, base collaborative d'Open Food Facts publiée sous licence ODbL : ils sont saisis par des contributeurs et peuvent être incomplets ou dépassés. La comparaison n'est pas exhaustive : toutes les enseignes et tous les produits n'y figurent pas. Aucune enseigne ne paie pour apparaître ou être mieux classée. Prix indicatifs, à vérifier en magasin.</p>
+    <h3>Dates et recettes</h3>
+    <p>Les dates proposées lors du scan sont des estimations : seule la date imprimée sur l'emballage fait foi. Les recettes et conseils sont donnés à titre indicatif ; respectez les dates limites de consommation et les règles d'hygiène habituelles.</p>
+    <h3>Crédits</h3>
+    <p>Textes des recettes et illustrations créés pour ce site. Polices Fraunces et Inter sous licence SIL Open Font License 1.1, hébergées avec le site. Lecture des tickets : Tesseract.js (licence Apache 2.0).</p>
+  </details>
+</div></footer>
+
+<div class="sheet" id="recView" hidden role="dialog" aria-modal="true" aria-labelledby="rvTitle">
+  <div class="sbar"><div class="wrap"><button class="back" id="rvBack" type="button">← Retour aux recettes</button><span class="logo" style="font-size:17px">Frigo anti-gaspi</span></div></div>
+  <div id="rvBody"></div>
+</div>
+<div class="rev" id="rev" hidden role="dialog" aria-modal="true" aria-labelledby="revT"><div class="revBox">
+  <div class="revHead"><img id="revImg" alt="Votre ticket"><div><h2 id="revT">Lecture du ticket</h2><p id="revMsg"></p></div></div>
+  <ul class="revList" id="revList"></ul>
+  <p class="revOther" id="revOther"></p>
+  <div class="revAct"><button class="no" id="revCancel" type="button">Annuler</button><button class="ok" id="revOk" type="button" hidden>Ajouter au frigo</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Annuler</button></div>
+
+<script>
+{
+
+const ING={oeuf:['Oeufs',['oeuf','oeufs','œuf','œufs']],lait:['Lait',['lait']],beurre:['Beurre',['beurre']],farine:['Farine',['farine']],
+fromage:['Fromage râpé',['fromage','emmental','gruyere','comte','parmesan','rape']],creme:['Crème fraîche',['creme','crème']],jambon:['Jambon',['jambon']],
+tomate:['Tomates',['tomate']],oignon:['Oignons',['oignon']],ail:['Ail',['ail']],pdt:['Pommes de terre',['pomme de terre','pommes de terre','patate']],
+carotte:['Carottes',['carotte']],courgette:['Courgettes',['courgette']],poivron:['Poivrons',['poivron']],champignon:['Champignons',['champignon']],
+epinards:['Épinards',['epinard']],poulet:['Poulet',['poulet']],riz:['Riz',['riz']],pates:['Pâtes',['pates','pâtes','spaghetti','penne','tagliatelle']],
+lardons:['Lardons',['lardon']],yaourt:['Yaourts',['yaourt','yogourt']],pomme:['Pommes',['pomme']],banane:['Bananes',['banane']],citron:['Citron',['citron']],
+pain:['Pain',['pain','baguette']],salade:['Salade',['salade','laitue']],thon:['Thon',['thon']],lentilles:['Lentilles',['lentille']],poireau:['Poireaux',['poireau']],
+sucre:['Sucre',['sucre']],pate_brisee:['Pâte brisée',['pate brisee','pâte brisée','pate a tarte']]};
+const RECS=[
+['Omelette aux champignons',['oeuf','champignon','fromage','beurre'],['Émincer et poêler les champignons au beurre.','Battre les oeufs avec le fromage, sel, poivre.','Verser sur les champignons, cuire à feu doux et plier.']],
+['Quiche lorraine',['pate_brisee','oeuf','creme','lardons','fromage'],['Étaler la pâte dans un moule.','Dorer les lardons à sec.','Mélanger oeufs, crème, fromage ; ajouter les lardons.','Verser sur la pâte, cuire 35 min à 180 °C.']],
+['Gratin dauphinois',['pdt','creme','lait','ail','fromage'],['Frotter le plat avec l\'ail.','Trancher finement les pommes de terre.','Couvrir de lait et crème, parsemer de fromage.','Cuire 1 h à 170 °C.']],
+['Pâtes aux lardons',['pates','lardons','oeuf','fromage'],['Cuire les pâtes.','Dorer les lardons.','Hors du feu, mélanger pâtes, lardons, jaunes d\'oeuf et fromage.']],
+['Ratatouille',['courgette','poivron','tomate','oignon','ail'],['Couper les légumes en dés.','Faire revenir oignon et ail, ajouter poivrons puis courgettes.','Ajouter les tomates, mijoter 40 min.']],
+['Soupe de légumes',['carotte','poireau','pdt','oignon'],['Éplucher et couper les légumes.','Couvrir d\'eau salée, cuire 30 min.','Mixer.']],
+['Riz sauté au poulet',['riz','poulet','carotte','oeuf','oignon'],['Cuire le riz (idéalement la veille).','Saisir le poulet en dés, ajouter oignon et carotte.','Ajouter le riz et l\'oeuf battu, remuer 3 min.']],
+['Pain perdu',['pain','oeuf','lait','sucre'],['Battre oeufs, lait et sucre.','Tremper les tranches de pain rassis.','Dorer à la poêle avec un peu de beurre ou d\'huile.']],
+['Crêpes',['farine','oeuf','lait','beurre','sucre'],['Mélanger farine, sucre, oeufs puis le lait petit à petit.','Ajouter le beurre fondu, reposer 30 min.','Cuire dans une poêle chaude.']],
+['Gâteau au yaourt',['yaourt','oeuf','farine','sucre'],['Le pot de yaourt sert de mesure : 1 yaourt, 2 pots de sucre, 3 pots de farine, 3 oeufs, ½ pot d\'huile.','Mélanger, verser dans un moule.','Cuire 35 min à 180 °C.']],
+['Banana bread',['banane','oeuf','farine','beurre','sucre'],['Écraser les bananes bien mûres.','Ajouter beurre fondu, sucre, oeufs puis farine.','Cuire 50 min à 175 °C.']],
+['Salade niçoise express',['salade','tomate','thon','oeuf','oignon'],['Cuire les oeufs 9 min, les écaler.','Disposer salade, tomates, thon, oignon émincé.','Ajouter les oeufs en quartiers et une vinaigrette.']],
+['Dal de lentilles',['lentilles','oignon','tomate','ail','carotte'],['Faire revenir oignon, ail et carotte.','Ajouter lentilles, tomates et 3 fois leur volume d\'eau.','Mijoter 25 min, épicer à votre goût.']],
+['Compote de pommes',['pomme','sucre','citron'],['Éplucher et couper les pommes.','Cuire 20 min à couvert avec un fond d\'eau, sucre et jus de citron.','Écraser à la fourchette.']],
+['Épinards à la crème et oeufs',['epinards','creme','oeuf','ail'],['Faire tomber les épinards avec l\'ail.','Ajouter la crème.','Creuser des puits, casser les oeufs, couvrir 5 min.']],
+['Croque-monsieur',['pain','jambon','fromage','beurre'],['Beurrer les tranches de pain.','Garnir de jambon et fromage.','Dorer 10 min au four ou à la poêle.']],
+['Velouté de courgettes',['courgette','oignon','pdt','creme'],['Faire revenir l\'oignon.','Ajouter courgettes et pommes de terre, couvrir d\'eau.','Cuire 25 min, mixer avec la crème.']]
+];
+
+// --- Illustrations des plats (SVG dessinés pour l'appli) ---
+const ART=(()=>{
+const W=320,H=200,cx=160,cy=104;
+const sh=(r,ry)=>`<ellipse cx="${cx+6}" cy="${cy+10}" rx="${r}" ry="${ry||r*0.9}" fill="#000" opacity=".12"/>`;
+const plate=(r=86)=>sh(r)+`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fbfaf7"/><circle cx="${cx}" cy="${cy}" r="${r*0.74}" fill="#f1eee8"/><circle cx="${cx}" cy="${cy}" r="${r*0.72}" fill="#fbfaf7"/>`;
+const bowl=(fill,r=76,rim='#fbfaf7')=>sh(r+6)+`<circle cx="${cx}" cy="${cy}" r="${r+8}" fill="${rim}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/><path d="M${cx-r*0.7} ${cy-r*0.45}a${r} ${r} 0 0 1 ${r*0.9} -${r*0.42}" stroke="#fff" stroke-opacity=".35" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+const rnd=s=>{let x=s;return()=>(x=(x*9301+49297)%233280)/233280};
+const scatter=(n,seed,r,f)=>{const R=rnd(seed);let o='';for(let i=0;i<n;i++){const a=R()*6.283,d=Math.sqrt(R())*r;o+=f(cx+Math.cos(a)*d,cy+Math.sin(a)*d,R)}return o};
+const bg=(c1,c2)=>`<rect width="${W}" height="${H}" fill="${c1}"/><path d="M0 ${H*0.72}H${W}V${H}H0z" fill="${c2}"/>`;
+const leaf=(x,y,a,c='#3f8f3a',s=1)=>`<path transform="translate(${x} ${y}) rotate(${a}) scale(${s})" d="M0 0c6-8 16-8 22 0c-6 8-16 8-22 0z" fill="${c}"/>`;
+const egg=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-22 -4c0-14 14-20 26-16c14 4 22 14 18 26c-4 12-20 14-30 10c-10-4-14-10-14-20z" fill="#fff"/><circle cx="2" cy="0" r="9" fill="#f6b21b"/><circle cx="-1" cy="-3" r="3" fill="#fff" opacity=".6"/></g>`;
+const D={
+0:()=>bg('#f4e3d3','#e9d2bd')+plate()+`<path d="M${cx-62} ${cy+6}a62 46 0 0 1 124 0z" fill="#f2c94c"/><path d="M${cx-62} ${cy+6}h124" stroke="#e0ad2f" stroke-width="4"/>`+scatter(7,3,38,(x,y)=>`<g transform="translate(${x} ${Math.min(y,cy-6)})"><path d="M-7 0a7 6 0 0 1 14 0z" fill="#8a6244"/><rect x="-2" y="0" width="4" height="6" fill="#c9a483"/></g>`)+leaf(cx+30,cy+24,20)+leaf(cx+44,cy+30,-10,'#5aa34f',.8),
+1:()=>bg('#f4e3d3','#e9d2bd')+sh(84)+`<circle cx="${cx}" cy="${cy}" r="84" fill="#c98b45"/><circle cx="${cx}" cy="${cy}" r="70" fill="#f0c862"/>`+scatter(26,7,60,(x,y)=>`<circle cx="${x}" cy="${y}" r="${5}" fill="#d9a03c" opacity=".7"/>`)+scatter(14,11,58,(x,y)=>`<rect x="${x-4}" y="${y-3}" width="9" height="6" rx="2" fill="#e07a6b"/>`)+`<path d="M${cx+12} ${cy+4}l84 -6a84 84 0 0 1 -22 63z" fill="#f0c862" stroke="#c98b45" stroke-width="7"/>`,
+2:()=>bg('#e8ddd0','#d8c9b8')+`<rect x="${cx-112}" y="${cy-62}" width="224" height="132" rx="40" fill="#000" opacity=".12" transform="translate(6 8)"/><rect x="${cx-112}" y="${cy-62}" width="224" height="132" rx="40" fill="#2f4f7a"/><rect x="${cx-98}" y="${cy-50}" width="196" height="108" rx="30" fill="#f0c45a"/>`+scatter(30,5,80,(x,y)=>`<ellipse cx="${x}" cy="${Math.max(cy-40,Math.min(cy+46,y))}" rx="9" ry="6" fill="#c98a33" opacity=".75"/>`)+scatter(10,9,70,(x,y)=>`<ellipse cx="${x}" cy="${Math.max(cy-40,Math.min(cy+46,y))}" rx="5" ry="3" fill="#8e5a1f" opacity=".6"/>`),
+3:()=>bg('#f4e3d3','#e9d2bd')+plate()+(()=>{let o='';const R=rnd(4);for(let i=0;i<16;i++){const r=12+R()*44,a=R()*6;o+=`<path d="M${cx+Math.cos(a)*r} ${cy+Math.sin(a)*r}A${r} ${r*0.9} 0 1 1 ${cx+Math.cos(a+2.4)*r} ${cy+Math.sin(a+2.4)*r}" stroke="${i%2?'#f3dc95':'#ead083'}" stroke-width="5" fill="none" stroke-linecap="round"/>`}return o})()+scatter(10,13,40,(x,y)=>`<rect x="${x-5}" y="${y-4}" width="10" height="7" rx="2" fill="#d9705f"/>`)+`<circle cx="${cx+4}" cy="${cy-4}" r="12" fill="#f6b21b"/>`+scatter(16,17,46,(x,y)=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#3a2e22"/>`),
+4:()=>bg('#f3ded6','#e7c9bd')+bowl('#c8452e')+scatter(9,21,56,(x,y)=>`<g><circle cx="${x}" cy="${y}" r="11" fill="#5f9b3c"/><circle cx="${x}" cy="${y}" r="7" fill="#d6e7a8"/></g>`)+scatter(9,23,56,(x,y,R)=>`<rect x="${x-6}" y="${y-6}" width="12" height="12" rx="3" fill="${R()>.5?'#f2b631':'#e0503a'}"/>`)+scatter(5,29,50,(x,y)=>`<rect x="${x-6}" y="${y-5}" width="12" height="10" rx="4" fill="#5c3a6e"/>`)+leaf(cx-10,cy-20,30,'#3f8f3a',.9)+leaf(cx,cy-24,-20,'#4f9e44',.8),
+5:()=>bg('#e2ede4','#cfe0d3')+bowl('#e9893b')+scatter(12,31,54,(x,y)=>`<rect x="${x-4}" y="${y-4}" width="8" height="8" rx="2" fill="#f4a95a"/>`)+scatter(8,37,52,(x,y)=>`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#8fbf5a" stroke-width="3.5"/>`)+scatter(7,41,50,(x,y)=>`<rect x="${x-5}" y="${y-4}" width="10" height="8" rx="3" fill="#f3e3b8"/>`),
+6:()=>bg('#f6ead6','#ead7b9')+bowl('#f3ecd8',76,'#2e5a8c')+scatter(160,43,70,(x,y)=>`<ellipse cx="${x}" cy="${y}" rx="3.2" ry="2" fill="#fffaf0" stroke="#e6dcc3" stroke-width=".6"/>`)+scatter(14,47,58,(x,y)=>`<rect x="${x-4}" y="${y-4}" width="8" height="8" rx="2" fill="#f08a2c"/>`)+scatter(12,53,58,(x,y)=>`<path d="M${x-7} ${y}q7 -8 14 0q-7 6 -14 0z" fill="#f6c93a"/>`)+scatter(9,59,56,(x,y)=>`<rect x="${x-7}" y="${y-5}" width="14" height="10" rx="4" fill="#d9a46e"/>`)+scatter(14,61,60,(x,y)=>`<circle cx="${x}" cy="${y}" r="2.5" fill="#4f9e44"/>`),
+7:()=>bg('#f9e7c4','#f0d6a4')+plate()+`<g transform="rotate(-12 ${cx} ${cy})"><rect x="${cx-62}" y="${cy-38}" width="66" height="60" rx="14" fill="#c9843a"/><rect x="${cx-56}" y="${cy-32}" width="54" height="48" rx="10" fill="#e7b35d"/></g><g transform="rotate(10 ${cx} ${cy})"><rect x="${cx-6}" y="${cy-26}" width="66" height="60" rx="14" fill="#c9843a"/><rect x="${cx}" y="${cy-20}" width="54" height="48" rx="10" fill="#e9b862"/></g>`+scatter(40,67,56,(x,y)=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`)+scatter(6,71,40,(x,y)=>`<circle cx="${x}" cy="${y}" r="5" fill="#c2304a"/>`),
+8:()=>bg('#f9e7c4','#f0d6a4')+plate()+[0,1,2].map(i=>`<path transform="rotate(${-30+i*35} ${cx} ${cy})" d="M${cx} ${cy}L${cx+64} ${cy-18}A66 66 0 0 1 ${cx+58} ${cy+30}z" fill="${['#efc773','#f2cf80','#f5d68f'][i]}" stroke="#d9a74e" stroke-width="2"/>`).join('')+scatter(18,73,46,(x,y)=>`<circle cx="${x}" cy="${y}" r="2.5" fill="#c08a3a" opacity=".6"/>`)+`<circle cx="${cx-40}" cy="${cy-30}" r="12" fill="#e7a63a"/><circle cx="${cx-40}" cy="${cy-30}" r="8" fill="#f4c45d"/>`,
+9:()=>bg('#f9e7c4','#f0d6a4')+plate(90)+`<circle cx="${cx}" cy="${cy}" r="66" fill="#b8742c"/><circle cx="${cx}" cy="${cy}" r="60" fill="#d99a48"/>`+scatter(16,79,50,(x,y)=>`<circle cx="${x}" cy="${y}" r="5" fill="#c98736" opacity=".7"/>`)+`<path d="M${cx} ${cy}L${cx+66} ${cy-4}A66 66 0 0 1 ${cx+46} ${cy+47}z" fill="#fbfaf7"/><path d="M${cx+16} ${cy+8}l66 -4a66 66 0 0 1 -20 51z" fill="#f4dc9a" stroke="#b8742c" stroke-width="5"/>`+scatter(30,83,40,(x,y)=>`<circle cx="${x}" cy="${y}" r="1.5" fill="#fff" opacity=".8"/>`),
+10:()=>bg('#f6e2c8','#ead0ad')+`<rect x="${cx-104}" y="${cy-44}" width="208" height="96" rx="26" fill="#000" opacity=".12" transform="translate(6 8)"/><rect x="${cx-104}" y="${cy-44}" width="208" height="96" rx="26" fill="#7a4a22"/><rect x="${cx-92}" y="${cy-34}" width="184" height="76" rx="20" fill="#9b6131"/><path d="M${cx-80} ${cy+4}q80 -30 160 0" stroke="#6b3e1b" stroke-width="6" fill="none" stroke-linecap="round"/>`+[0,1,2,3].map(i=>`<ellipse cx="${cx-54+i*36}" cy="${cy-14+(i%2)*6}" rx="13" ry="9" fill="#f3dc8f" stroke="#d7b45e" stroke-width="2"/>`).join('')+`<path d="M${cx+60} ${cy+60}q40 -6 70 -40" stroke="#f2c53d" stroke-width="16" fill="none" stroke-linecap="round"/>`,
+11:()=>bg('#e3efd9','#cfe2c1')+plate(90)+scatter(16,89,60,(x,y,R)=>leaf(x-10,y,R()*360,R()>.5?'#5fa84a':'#86c15d',1.3))+scatter(5,97,48,(x,y)=>`<path d="M${x-10} ${y}a10 10 0 0 1 20 0z" fill="#e0453a"/>`)+egg(cx-26,cy+18,.7)+egg(cx+30,cy-20,.7)+scatter(6,101,40,(x,y)=>`<rect x="${x-7}" y="${y-5}" width="14" height="10" rx="4" fill="#c99a7a"/>`)+scatter(8,103,50,(x,y)=>`<circle cx="${x}" cy="${y}" r="4" fill="#2b2b2b"/>`),
+12:()=>bg('#f6e7c9','#ecd5a8')+bowl('#e0a630',76,'#2c7a6a')+`<path d="M${cx-30} ${cy}q30 -30 60 0q-30 24 -50 6" stroke="#f6dfa0" stroke-width="6" fill="none" stroke-linecap="round"/>`+scatter(22,107,56,(x,y)=>`<circle cx="${x}" cy="${y}" r="3" fill="#c97f1d"/>`)+scatter(12,109,54,(x,y,R)=>leaf(x,y,R()*360,'#3f8f3a',.5))+scatter(6,113,48,(x,y)=>`<circle cx="${x}" cy="${y}" r="2.4" fill="#a32a1c"/>`),
+13:()=>bg('#f9ecd3','#efd9b0')+bowl('#f1dc95',58)+scatter(22,127,44,(x,y)=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#e6c977"/>`)+`<path d="M${cx-10} ${cy-6}l24 4" stroke="#8a4b22" stroke-width="5" stroke-linecap="round"/><g transform="translate(${cx+104} ${cy+40})"><circle r="26" fill="#d8352a"/><circle cx="-8" cy="-8" r="8" fill="#fff" opacity=".25"/><path d="M0 -24q2 -12 10 -16" stroke="#6b4a2a" stroke-width="4" fill="none"/>${leaf(4,-34,-30,'#4f9e44',.8)}</g>`,
+14:()=>bg('#e2ede4','#cfe0d3')+`<rect x="${cx+70}" y="${cy-8}" width="90" height="16" rx="8" fill="#2c2c2c"/>`+sh(80)+`<circle cx="${cx}" cy="${cy}" r="82" fill="#2f2f2f"/><circle cx="${cx}" cy="${cy}" r="72" fill="#3d6b2b"/>`+scatter(26,131,62,(x,y,R)=>leaf(x-8,y,R()*360,R()>.5?'#4d8a35':'#2f6122',1))+scatter(12,137,58,(x,y)=>`<circle cx="${x}" cy="${y}" r="5" fill="#f4f0e2" opacity=".85"/>`)+egg(cx-22,cy-6,1)+egg(cx+28,cy+20,.9),
+15:()=>bg('#f4e3d3','#e9d2bd')+plate()+[[-34,-14,-8],[22,10,8]].map(([dx,dy,a])=>`<g transform="rotate(${a} ${cx+dx} ${cy+dy})"><rect x="${cx+dx-34}" y="${cy+dy-32}" width="68" height="64" rx="10" fill="#b8762e"/><rect x="${cx+dx-30}" y="${cy+dy-28}" width="60" height="56" rx="8" fill="#e8b24e"/><path d="M${cx+dx-30} ${cy+dy-2}q15 10 30 0q15 -8 30 4" stroke="#f6d27a" stroke-width="7" fill="none"/></g>`).join('')+scatter(14,139,52,(x,y)=>`<circle cx="${x}" cy="${y}" r="3" fill="#c07a2a" opacity=".55"/>`),
+16:()=>bg('#e3efd9','#cfe2c1')+bowl('#a9c96a')+`<path d="M${cx-34} ${cy+4}c10 -26 46 -26 56 -4c6 14 -10 24 -24 18c-12 -6 -6 -20 6 -16" stroke="#f7f3e6" stroke-width="7" fill="none" stroke-linecap="round"/>`+scatter(10,149,52,(x,y)=>`<circle cx="${x}" cy="${y}" r="2.5" fill="#4f7a2a"/>`)+`<g transform="translate(${cx+104} ${cy+44}) rotate(-25)"><rect x="-34" y="-10" width="68" height="20" rx="10" fill="#3f7a2a"/><circle cx="-30" cy="0" r="7" fill="#d6e7a8"/></g>`
+};
+return ix=>`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-hidden="true">${(D[ix]||D[0])()}</svg>`;
+})();
+
+// --- Recettes détaillées : [slug, temps prépa, cuisson, personnes, difficulté, intro, {quantités}, [placard], [étapes], astuce] ---
+const DET=[
+['omelette-champignons','10 min','10 min',2,'Facile',"L'omelette baveuse, prête en vingt minutes, est la meilleure façon de finir des oeufs et une barquette de champignons qui commence à brunir.",
+ {oeuf:'4',champignon:'200 g',fromage:'40 g',beurre:'1 noisette'},['Sel, poivre','Persil (facultatif)'],
+ ["Essuyez les champignons avec un papier humide (ne les passez pas sous l'eau, ils s'en gorgeraient), puis coupez-les en lamelles.","Faites fondre le beurre dans une poêle sur feu vif. Ajoutez les champignons et laissez-les dorer 5 à 6 minutes sans trop remuer, jusqu'à ce que leur eau s'évapore. Salez en fin de cuisson.","Dans un bol, battez les oeufs à la fourchette avec le fromage, une pincée de sel et du poivre, juste assez pour mélanger blancs et jaunes.","Baissez le feu sur moyen, versez les oeufs sur les champignons. Ramenez les bords vers le centre avec une spatule pendant une minute, puis laissez prendre sans toucher.","Quand le dessus est encore légèrement baveux, pliez l'omelette en deux et faites-la glisser sur l'assiette."],
+ "Des champignons un peu ridés ou tachés restent bons cuits : retirez seulement les parties molles ou visqueuses."],
+['quiche-lorraine','15 min','35 min',4,'Facile',"Un classique familial qui avale crème, oeufs et lardons, et qui se mange aussi froide le lendemain.",
+ {pate_brisee:'1 rouleau',oeuf:'3',creme:'20 cl',lardons:'200 g',fromage:'60 g'},['Sel (peu, les lardons sont salés), poivre','Muscade (facultatif)'],
+ ["Préchauffez le four à 180 °C. Déroulez la pâte dans un moule à tarte en gardant le papier cuisson, et piquez le fond avec une fourchette.","Faites revenir les lardons à sec dans une poêle 5 minutes, puis égouttez-les sur du papier absorbant.","Dans un saladier, fouettez les oeufs avec la crème, le poivre et une pincée de muscade. Ajoutez la moitié du fromage.","Répartissez les lardons sur la pâte, versez l'appareil oeufs-crème, puis parsemez le reste du fromage.","Enfournez 35 minutes : la quiche est cuite quand elle est dorée et que le centre ne tremble plus. Laissez tiédir 5 minutes avant de couper."],
+ "Pas de lardons ? Un reste de jambon, de poulet ou des légumes poêlés (poireaux, courgettes) font très bien l'affaire."],
+['gratin-dauphinois','20 min','1 h',4,'Facile',"Fondant et doré, le gratin cuit doucement les pommes de terre dans le lait et la crème : idéal pour une brique de crème entamée.",
+ {pdt:'1 kg',creme:'20 cl',lait:'50 cl',ail:'1 gousse',fromage:'50 g (facultatif)'},['Sel, poivre','Muscade','Un peu de beurre pour le plat'],
+ ["Préchauffez le four à 160 °C. Frottez un plat à gratin avec la gousse d'ail coupée en deux, puis beurrez-le.","Épluchez les pommes de terre et coupez-les en rondelles fines (3 mm environ). Ne les rincez pas : leur amidon donne l'onctuosité.","Dans une casserole, portez le lait et la crème à frémissement avec sel, poivre et muscade. Ajoutez les rondelles et laissez cuire 10 minutes en remuant doucement.","Versez le tout dans le plat, lissez et parsemez de fromage si vous le souhaitez.","Enfournez 1 heure. La pointe d'un couteau doit s'enfoncer sans résistance. Laissez reposer 10 minutes avant de servir."],
+ "Des pommes de terre qui germent un peu se cuisinent sans problème : retirez les germes et les parties vertes."],
+['pates-lardons','5 min','12 min',2,'Facile',"Version française et rapide des pâtes aux oeufs : un plat du soir qui finit lardons et fromage en un quart d'heure.",
+ {pates:'200 g',lardons:'125 g',oeuf:'2 jaunes',fromage:'40 g'},['Sel, poivre du moulin'],
+ ["Faites cuire les pâtes dans une grande casserole d'eau bouillante salée, selon le temps indiqué sur le paquet.","Pendant ce temps, faites dorer les lardons à sec dans une poêle 5 minutes.","Dans un bol, mélangez les jaunes d'oeufs, le fromage et beaucoup de poivre.","Avant d'égoutter les pâtes, gardez une louche d'eau de cuisson. Versez les pâtes dans la poêle avec les lardons, hors du feu.","Ajoutez le mélange aux oeufs et un peu d'eau de cuisson, puis remuez vivement : la chaleur des pâtes cuit les jaunes et forme une sauce crémeuse sans les faire coaguler."],
+ "Les blancs restants se gardent 2 jours au frais dans un bocal, ou se congèlent pour des meringues ou une omelette."],
+['ratatouille','20 min','45 min',4,'Facile',"Le plat parfait pour les légumes du soleil fatigués : plus ils mijotent, meilleurs ils sont, et c'est encore mieux réchauffé.",
+ {courgette:'2',poivron:'2',tomate:'4',oignon:'1',ail:'2 gousses'},["Huile d'olive",'Sel, poivre','Thym, laurier'],
+ ["Coupez les courgettes, les poivrons et les tomates en dés d'environ 2 cm. Émincez l'oignon et l'ail.","Dans une cocotte, faites revenir l'oignon dans 3 cuillères d'huile d'olive 5 minutes, sans coloration.","Ajoutez les poivrons et cuisez 5 minutes, puis les courgettes 5 minutes de plus en remuant.","Ajoutez les tomates, l'ail, le thym, le laurier, du sel et du poivre. Couvrez et laissez mijoter 30 minutes à feu doux.","Retirez le couvercle les 10 dernières minutes pour faire réduire le jus. Servez chaud, tiède ou froid."],
+ "Des tomates très mûres ou un peu molles sont idéales ici : elles fondent et donnent plus de goût."],
+['soupe-legumes','15 min','30 min',4,'Très facile',"La soupe recycle tous les légumes qui traînent au fond du bac. On peut remplacer presque chaque ingrédient.",
+ {carotte:'3',poireau:'1',pdt:'2',oignon:'1'},['Sel, poivre','Un cube de bouillon (facultatif)','Un filet de crème ou d\'huile pour servir'],
+ ["Épluchez les carottes, les pommes de terre et l'oignon. Lavez soigneusement le poireau en l'ouvrant pour retirer la terre.","Coupez tous les légumes en morceaux de taille similaire pour une cuisson égale.","Mettez-les dans une grande casserole, couvrez d'eau à hauteur (environ 1,2 L), ajoutez le bouillon et salez.","Portez à ébullition puis laissez cuire 25 à 30 minutes à petit bouillon, jusqu'à ce que les légumes s'écrasent facilement.","Mixez, rectifiez l'assaisonnement et allongez avec un peu d'eau si la soupe est trop épaisse."],
+ "Les fanes de carottes et le vert du poireau se mettent aussi dans la soupe : ils donnent du goût."],
+['riz-saute-poulet','15 min','10 min',2,'Facile',"Le riz sauté est fait pour les restes : riz de la veille, fond de poulet, carotte isolée et un oeuf.",
+ {riz:'300 g cuit (100 g cru)',poulet:'150 g',carotte:'1',oeuf:'2',oignon:'1'},['Huile neutre','Sauce soja (ou sel)','Poivre'],
+ ["Si vous n'avez pas de riz de la veille, cuisez-le et laissez-le refroidir complètement : un riz chaud colle dans la poêle.","Coupez le poulet en petits dés, la carotte en petits cubes et l'oignon en lamelles.","Faites chauffer 2 cuillères d'huile dans une grande poêle très chaude. Saisissez le poulet 4 minutes, puis ajoutez carotte et oignon 3 minutes.","Poussez le tout sur le côté, cassez les oeufs dans l'espace libre et brouillez-les rapidement.","Ajoutez le riz, un trait de sauce soja et faites sauter 3 minutes en remuant sans cesse pour bien le réchauffer."],
+ "Le riz cuit se garde 2 jours au réfrigérateur dans une boîte fermée : refroidissez-le vite après cuisson."],
+['pain-perdu','5 min','10 min',2,'Très facile',"Comme son nom l'indique, il a été inventé pour sauver le pain rassis. Un goûter ou un dessert en dix minutes.",
+ {pain:'4 tranches rassises',oeuf:'2',lait:'20 cl',sucre:'2 c. à soupe'},['Un peu de beurre','Cannelle ou vanille (facultatif)'],
+ ["Coupez le pain en tranches épaisses d'environ 2 cm. Plus il est sec, mieux il absorbe.","Dans une assiette creuse, battez les oeufs avec le lait, le sucre et la cannelle.","Trempez chaque tranche quelques secondes de chaque côté : elle doit être imbibée mais pas détrempée.","Faites fondre une noisette de beurre dans une poêle sur feu moyen et dorez les tranches 2 à 3 minutes par face.","Servez aussitôt, avec un peu de sucre, de confiture ou une compote."],
+ "Un pain trop dur pour être coupé ? Mixez-le en chapelure et gardez-le dans un bocal pour vos gratins."],
+['crepes','10 min + 30 min de repos','20 min',4,'Facile',"Une pâte simple qui utilise lait et oeufs, et qu'on garnit avec ce qui reste : confiture, fruits mûrs, fromage, jambon.",
+ {farine:'250 g',oeuf:'3',lait:'50 cl',beurre:'30 g',sucre:'1 c. à soupe'},['1 pincée de sel'],
+ ["Dans un saladier, mélangez la farine, le sucre et le sel. Creusez un puits et cassez-y les oeufs.","Mélangez au fouet en versant le lait petit à petit, pour éviter les grumeaux.","Ajoutez le beurre fondu et laissez reposer la pâte 30 minutes (elle devient plus souple).","Faites chauffer une poêle légèrement graissée. Versez une petite louche de pâte en inclinant la poêle pour l'étaler finement.","Retournez la crêpe quand les bords se détachent (environ 1 minute), puis laissez cuire 30 secondes de l'autre côté."],
+ "Les crêpes se congèlent très bien, séparées par du papier cuisson. Version salée : supprimez le sucre."],
+['gateau-yaourt','10 min','35 min',6,'Très facile',"Le gâteau qu'on fait sans balance : le pot de yaourt sert de mesure. Parfait pour un yaourt à la date du jour.",
+ {yaourt:'1 pot',oeuf:'3',farine:'3 pots',sucre:'2 pots'},["½ pot d'huile",'1 sachet de levure chimique','1 pincée de sel'],
+ ["Préchauffez le four à 180 °C et beurrez un moule à manqué.","Videz le yaourt dans un saladier. Rincez et séchez le pot : il servira de mesure.","Ajoutez les oeufs et le sucre, mélangez, puis la farine, la levure et le sel.","Incorporez l'huile pour obtenir une pâte lisse.","Versez dans le moule et enfournez 35 minutes. La lame d'un couteau doit ressortir sèche."],
+ "Un yaourt qui arrive à sa date est parfait ici : utilisez-le avant la date indiquée. Le gâteau se garde 3 jours sous une cloche et se congèle en parts."],
+['banana-bread','15 min','50 min',8,'Facile',"Plus les bananes sont noires, meilleur il est : c'est la recette anti-gaspi par excellence.",
+ {banane:'3 très mûres',oeuf:'2',farine:'250 g',beurre:'80 g',sucre:'100 g'},['1 sachet de levure chimique','1 pincée de sel','Cannelle (facultatif)'],
+ ["Préchauffez le four à 175 °C. Chemisez un moule à cake de papier cuisson.","Écrasez les bananes à la fourchette en purée.","Ajoutez le beurre fondu, le sucre et les oeufs, puis mélangez.","Incorporez la farine, la levure, le sel et la cannelle sans trop travailler la pâte.","Versez dans le moule et enfournez 50 minutes. Laissez refroidir avant de démouler."],
+ "Bananes trop mûres mais pas le temps ? Épluchez-les et congelez-les : elles serviront plus tard pour ce gâteau ou un smoothie."],
+['salade-nicoise','20 min','10 min',2,'Facile',"Une salade complète qui sauve une laitue, des tomates et quelques oeufs, et se transporte bien.",
+ {salade:'1',tomate:'3',thon:'1 boîte',oeuf:'2',oignon:'½ (rouge si possible)'},["Huile d'olive, vinaigre",'Olives noires (facultatif)','Sel, poivre'],
+ ["Faites cuire les oeufs 9 minutes dans l'eau bouillante, puis plongez-les dans l'eau froide et écalez-les.","Lavez et essorez la salade. Coupez les tomates en quartiers et l'oignon en fines lamelles.","Égouttez le thon et émiettez-le grossièrement.","Préparez une vinaigrette : 3 cuillères d'huile, 1 de vinaigre, sel et poivre.","Disposez la salade, puis tomates, thon, oignon et oeufs en quartiers. Arrosez de vinaigrette au moment de servir."],
+ "Une salade un peu molle reprend du croquant après 10 minutes dans un bol d'eau très froide."],
+['dal-lentilles','10 min','25 min',4,'Facile',"Un plat végétarien réconfortant, à base de lentilles corail du placard, qui finit tomates et carottes.",
+ {lentilles:'200 g',oignon:'1',tomate:'2',ail:'2 gousses',carotte:'1'},['Huile','Curry ou cumin, curcuma','Sel','Lait de coco (facultatif)'],
+ ["Rincez les lentilles dans une passoire jusqu'à ce que l'eau soit claire.","Faites revenir l'oignon émincé, l'ail et la carotte râpée dans un peu d'huile 5 minutes.","Ajoutez les épices et remuez 1 minute pour libérer leurs arômes.","Ajoutez les tomates en dés, les lentilles et 60 cl d'eau. Salez.","Laissez mijoter 20 à 25 minutes en remuant de temps en temps, jusqu'à ce que les lentilles se défassent. Ajoutez un peu de lait de coco si vous en avez."],
+ "Le dal se congèle très bien en portions. Servez-le avec du riz ou du pain."],
+['compote-pommes','10 min','20 min',4,'Très facile',"Les pommes abîmées ou farineuses donnent les meilleures compotes. Aucune technique nécessaire.",
+ {pomme:'1 kg',sucre:'2 c. à soupe (facultatif)',citron:'½'},['Cannelle ou vanille (facultatif)'],
+ ["Épluchez les pommes, retirez le trognon et les parties abîmées, puis coupez-les en morceaux.","Mettez-les dans une casserole avec un fond d'eau (5 cl), le jus de citron et le sucre.","Couvrez et laissez cuire 15 à 20 minutes à feu doux en remuant de temps en temps.","Écrasez à la fourchette pour une compote rustique, ou mixez pour une texture lisse.","Laissez refroidir et gardez-la au frais jusqu'à 5 jours dans un bocal fermé."],
+ "Ajoutez une poire ou une banane trop mûre : la compote sera plus douce et vous aurez moins besoin de sucre."],
+['epinards-oeufs','10 min','10 min',2,'Facile',"Les épinards fondent en quelques minutes et accueillent des oeufs cuits directement dans la poêle.",
+ {epinards:'400 g',creme:'10 cl',oeuf:'4',ail:'1 gousse'},['Sel, poivre','Muscade'],
+ ["Lavez les épinards et retirez les grosses tiges.","Dans une grande poêle, faites revenir l'ail haché 1 minute, puis ajoutez les épinards encore humides. Remuez jusqu'à ce qu'ils tombent (2 à 3 minutes).","Ajoutez la crème, le sel, le poivre et la muscade, puis laissez réduire 2 minutes.","Creusez 4 puits avec une cuillère et cassez un oeuf dans chacun.","Couvrez et laissez cuire 4 à 5 minutes à feu doux, jusqu'à ce que les blancs soient pris et les jaunes encore coulants."],
+ "Des épinards un peu flétris conviennent parfaitement à une cuisson : seuls les feuilles noircies ou visqueuses sont à jeter."],
+['croque-monsieur','10 min','10 min',2,'Très facile',"Pour finir le pain de mie ou une baguette de la veille, avec une tranche de jambon et un reste de fromage.",
+ {pain:'4 tranches',jambon:'2 tranches',fromage:'60 g',beurre:'20 g'},['Un peu de lait ou de crème (facultatif)'],
+ ["Préchauffez le four à 200 °C, ou faites chauffer une poêle.","Beurrez légèrement les tranches de pain sur une face.","Sur la face non beurrée de deux tranches, posez le jambon plié et la moitié du fromage.","Refermez avec les deux autres tranches, face beurrée vers l'extérieur, et parsemez le reste du fromage sur le dessus.","Enfournez 10 minutes jusqu'à ce que le fromage gratine, ou dorez 3 minutes par face à la poêle."],
+ "Ajoutez une tomate en rondelles ou un oeuf au plat dessus (croque-madame) pour finir d'autres restes."],
+['veloute-courgettes','10 min','25 min',4,'Très facile',"Une soupe douce et veloutée qui transforme des courgettes trop grosses ou un peu molles.",
+ {courgette:'3',oignon:'1',pdt:'1',creme:'10 cl'},['Sel, poivre','Un cube de bouillon (facultatif)'],
+ ["Lavez les courgettes sans les éplucher et coupez-les en rondelles. Épluchez la pomme de terre et l'oignon, puis coupez-les en morceaux.","Faites revenir l'oignon dans un peu d'huile 3 minutes dans une casserole.","Ajoutez courgettes et pomme de terre, couvrez d'eau à hauteur et ajoutez le bouillon.","Laissez cuire 20 minutes à petit bouillon.","Mixez avec la crème, salez, poivrez. Servez chaud, ou froid en été."],
+ "La pomme de terre donne du velouté : vous pouvez remplacer la crème par une portion de fromage frais ou fondu."]
+];
+
+const CATN={leg:'Légumes',lait:'Crèmerie',via:'Viande et poisson',fru:'Fruits',epi:'Épicerie'};
+const CAT={leg:['tomate','oignon','ail','pdt','carotte','courgette','poivron','champignon','epinards','salade','poireau'],lait:['lait','beurre','fromage','creme','yaourt'],
+via:['jambon','poulet','lardons','thon'],fru:['pomme','banane','citron'],epi:['farine','riz','pates','pain','sucre','lentilles','pate_brisee','oeuf']};
+const catOf=g=>{for(const k in CAT)if(CAT[k].includes(g))return k;return 'epi'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/œ/g,'oe').trim();
+function match(name){const n=norm(name);let best=null,len=0;
+ for(const[k,[,al]]of Object.entries(ING))for(const a of al){const an=norm(a);if(n.includes(an)&&an.length>len){best=k;len=an.length}}return best}
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
+const days=s=>Math.round((parse(s)-today())/864e5);
+const weight=d=>d<0?0:d<=1?3:d<=3?2:d<=7?1:0.5;
+const lab=d=>d<0?'Dépassé':d===0?"Aujourd'hui":d===1?'Demain':'Dans '+d+' j';
+const cls=d=>d<0?'x':d<=1?'r':d<=3?'y':'g';
+const $=id=>document.getElementById(id);
+
+let HAVE={};let items=[],sel=[],db=null,uid=null,last=null;
+const LS='frigo.v1',LSS='frigo.courses.v1';
+try{items=JSON.parse(localStorage.getItem(LS))||[];sel=JSON.parse(localStorage.getItem(LSS))||[]}catch(e){}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items));localStorage.setItem(LSS,JSON.stringify(sel))}catch(e){}}
+const col=()=>db.collection('data/users/'+uid);
+async function addItem(it){if(db){try{await col().doc(it.id).set(it);return}catch(e){}}items.push(it);saveLocal();render()}
+async function delItem(id){const it=items.find(i=>i.id===id);if(!it)return;last=it;
+ if(db){try{await col().doc(id).delete()}catch(e){}}else{items=items.filter(i=>i.id!==id);saveLocal();render()}
+ $('undo').hidden=false;$('toastMsg').textContent=it.nom+' retiré du frigo';$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+$('undo').onclick=()=>{if(last){const it=last;last=null;if(!db)items=items.filter(i=>i.id!==it.id);addItem(it)}$('toast').classList.remove('on')};
+function newItem(nom,qte,date){return{id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:nom.trim(),qte:(qte||'').trim(),date,ing:match(nom),at:Date.now()}}
+function inDays(n){const t=today();t.setDate(t.getDate()+n);return ymd(t)}
+const fdate=s=>parse(s).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+
+function render(){
+ const list=[...items].sort((a,b)=>a.date.localeCompare(b.date));
+ const soon=list.filter(i=>{const d=days(i.date);return d>=0&&d<=3});
+ $('navN').textContent=list.length;
+ $('heroTxt').textContent=list.length?(soon.length?`${soon.length} aliment${soon.length>1?'s':''} à finir d'ici 3 jours. Voici quoi manger en premier, et les recettes qui vont avec.`:'Rien d\'urgent pour l\'instant : tout tient au moins 4 jours.')
+  :"Notez vos aliments et leur date : l'appli vous dit quoi manger en premier et quelles recettes en tirer.";
+ const top=list.filter(i=>days(i.date)<=3).slice(0,5);
+ $('prioN').textContent=list.length?top.length+' sur '+list.length:'';
+ $('prio').innerHTML=top.length?top.map(i=>{const d=days(i.date);return `<li><b class="${d<0?'r':cls(d)}">${lab(d)}</b><span>${esc(i.nom)}${i.qte?' <small>· '+esc(i.qte)+'</small>':''}</span></li>`}).join('')
+  :`<li class="none" style="display:block">${list.length?'Rien ne périme dans les 3 prochains jours.':'Votre frigo est encore vide. Ajoutez un premier aliment ou essayez avec un exemple, plus bas.'}</li>`;
+ const S=[['À finir vite',i=>days(i.date)<=3],['Cette semaine',i=>{const d=days(i.date);return d>3&&d<=7}],['Plus tard',i=>days(i.date)>7]];
+ $('shelves').innerHTML=list.length?S.map(([n,f])=>{const l=list.filter(f);return l.length?`<div class="group"><h3>${n}<span>${l.length} aliment${l.length>1?'s':''}</span></h3>${l.map(i=>{const d=days(i.date);
+  return `<div class="it"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><small>${fdate(i.date)}${i.ing?'':' · pas utilisé dans les recettes'}</small></div><span class="q">${esc(i.qte)}</span><button class="del" data-del="${esc(i.id)}" aria-label="Retirer ${esc(i.nom)}">Retirer</button></div>`}).join('')}</div>`:''}).join('')
+  :`<div class="empty"><h3>Le frigo est vide</h3><p>Ajoutez vos aliments avec le formulaire, ou chargez un exemple pour découvrir l'appli.</p><button id="demoFill" type="button">Charger un exemple</button></div>`;
+ const df=$('demoFill');if(df)df.onclick=()=>[['Yaourts nature','4','1'],['Crème fraîche','20 cl','2'],['Courgettes','3','3'],['Oeufs','6','9'],['Lardons','200 g','4'],['Lait','1 L','6'],['Tomates','5','2'],['Bananes','3','1'],['Fromage râpé','200 g','12']].forEach(([n,q,d])=>addItem(newItem(n,q,inDays(+d))));
+ const have=HAVE={};for(const i of items){if(!i.ing)continue;const d=days(i.date);if(d<0)continue;if(!(i.ing in have)||d<have[i.ing])have[i.ing]=d}
+ const scored=RECS.map((r,ix)=>{const used=r[1].filter(g=>g in have),miss=r[1].filter(g=>!(g in have));
+  return{r,ix,used,miss,s:used.reduce((a,g)=>a+weight(have[g]),0)-1.5*miss.length}}).filter(x=>x.used.length).sort((a,b)=>b.s-a.s||a.miss.length-b.miss.length);
+ $('recs').innerHTML=scored.length?scored.map(x=>{const on=sel.includes(x.ix);const urg=x.used.filter(g=>have[g]<=3).length;
+  const kind=[7,8,9,10,13].includes(x.ix)?'Dessert ou goûter':[5,16].includes(x.ix)?'Soupe':x.ix===11?'Salade':'Plat';
+  return `<article class="rec${on?' sel':''}"><div class="pic" data-open="${x.ix}">${ART(x.ix)}</div><div class="cat">${kind}</div><h3 data-open="${x.ix}">${esc(x.r[0])}</h3>
+  <div class="meta">${x.used.length} ingrédient${x.used.length>1?'s':''} sur ${x.r[1].length} au frigo${urg?` · <b>${urg} à finir vite</b>`:''}</div>
+  <ul class="ings">${x.r[1].map(g=>g in have?`<li class="ok${have[g]<=3?' urg':''}">${ING[g][0]}</li>`:`<li class="no">${ING[g][0]}</li>`).join('')}</ul>
+  <div class="recBtns"><button class="see" data-open="${x.ix}">Voir la recette</button>${x.miss.length?`<button class="cook" data-cook="${x.ix}">${on?'✓ Dans les courses':'Ajouter aux courses'}</button>`:''}</div></article>`}).join('')
+  :`<div class="empty" style="grid-column:1/-1;background:var(--bg)">Ajoutez des aliments au frigo pour voir des recettes.</div>`;
+ const need=[...new Set(sel.flatMap(ix=>RECS[ix]?RECS[ix][1]:[]).filter(g=>!(g in have)))];
+ $('navC').textContent=need.length;
+ loadShop(need,sel.length);
+}
+
+
+// --- Prix Open Prices (appel depuis le navigateur, cache 24 h) ---
+const OFF={oeuf:'en:eggs',lait:'en:milks',beurre:'en:butters',farine:'en:flours',fromage:'en:grated-cheeses',creme:'en:creams',jambon:'en:hams',tomate:'en:tomatoes',oignon:'en:onions',ail:'en:garlic',pdt:'en:potatoes',carotte:'en:carrots',courgette:'en:zucchini',poivron:'en:bell-peppers',champignon:'en:mushrooms',epinards:'en:spinachs',poulet:'en:chicken-breasts',riz:'en:rices',pates:'en:pastas',lardons:'en:lardons',yaourt:'en:yogurts',pomme:'en:apples',banane:'en:bananas',citron:'en:lemons',pain:'en:breads',salade:'en:lettuces',thon:'en:canned-tunas',lentilles:'en:lentils',poireau:'en:leeks',sucre:'en:sugars',pate_brisee:'en:shortcrust-pastry'};
+const API='https://prices.openfoodfacts.org/api/v1/prices';
+const isFR=it=>{const l=it.location||{};const cc=String(l.osm_address_country_code||it.location_osm_address_country_code||'').toUpperCase();const c=String(l.osm_address_country||it.location_osm_address_country||'');return cc==='FR'||/^france$/i.test(c)};
+const hasTag=(it,tag)=>it.category_tag===tag||(it.product&&Array.isArray(it.product.categories_tags)&&it.product.categories_tags.includes(tag));
+async function getJSON(params){const r=await fetch(API+'?'+new URLSearchParams(params),{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function fetchPrices(g){
+ const tag=OFF[g],key='frigo.px.'+tag;
+ try{const c=JSON.parse(localStorage.getItem(key));if(c&&Date.now()-c.t<864e5)return c.v}catch(e){}
+ const since=new Date();since.setFullYear(since.getFullYear()-1);const lim=ymd(since);
+ const base={currency:'EUR',order_by:'-date',size:'100'};
+ const keep=j=>(j.items||[]).filter(it=>it&&hasTag(it,tag)&&it.currency==='EUR'&&isFR(it)&&String(it.date||'')>=lim&&isFinite(+it.price));
+ let list=keep(await getJSON({...base,category_tag:tag}));
+ if(!list.length)list=keep(await getJSON({...base,product__categories_tags__contains:tag}));
+ list.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const by=new Map();
+ for(const it of list){const l=it.location||{};const store=String(l.osm_brand||l.osm_name||it.location_osm_brand||it.location_osm_name||'Magasin').trim();if(by.has(store))continue;
+  const pr=it.product||{};const pk=it.price_per==='KILOGRAM'?'kg':it.price_per==='UNIT'?'u':'p';
+  by.set(store,{store,city:String(l.osm_address_city||it.location_osm_address_city||''),p:+it.price,pk,
+   prod:pk==='p'?[pr.product_name,pr.product_quantity?pr.product_quantity+' '+(pr.product_quantity_unit||'g'):''].filter(Boolean).join(', '):'',date:String(it.date)})}
+ const v=[...by.values()].sort((a,b)=>a.pk.localeCompare(b.pk)||a.p-b.p||a.store.localeCompare(b.store));
+ try{localStorage.setItem(key,JSON.stringify({t:Date.now(),v}))}catch(e){}
+ return v}
+let shopRun=0;
+async function loadShop(need,nSel){
+ const run=++shopRun;
+ if(!need.length){$('shop').innerHTML=`<div class="empty">${nSel?'Vous avez déjà tout pour les recettes choisies.':'Aucune recette choisie pour l\'instant.'}</div>`;return}
+ $('shop').innerHTML=need.map(g=>`<div class="art" id="px-${g}"><div class="ah"><b>${ING[g][0]}</b><small>Recherche des prix…</small></div></div>`).join('');
+ const eur=v=>v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+ const unit={kg:' /kg',u:' /pièce',p:''};
+ let fails=0;
+ await Promise.all(need.map(async g=>{let v,err=false;try{v=await fetchPrices(g)}catch(e){err=true;fails++}
+  if(run!==shopRun)return;const box=$('px-'+g);if(!box)return;
+  if(err){box.innerHTML=`<div class="ah"><b>${ING[g][0]}</b><small>Prix indisponibles pour le moment</small></div>`;return}
+  if(!v.length){box.innerHTML=`<div class="ah"><b>${ING[g][0]}</b><small>Pas encore de relevé en France</small></div>`;return}
+  box.innerHTML=`<div class="ah"><b>${ING[g][0]}</b><small>${v.length} enseigne${v.length>1?'s':''}</small></div><ol class="offers">${v.slice(0,5).map(o=>`<li><span>${esc(o.store)}${o.city?' · '+esc(o.city):''}</span><span class="p">${eur(o.p)}${unit[o.pk]}</span><small>${o.prod?esc(o.prod)+' · ':''}Open Prices, relevé du ${parse(o.date.slice(0,10)).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</small></li>`).join('')}</ol>`}));
+ if(run===shopRun&&fails===need.length)$('pxState').innerHTML='<b>Open Prices ne répond pas pour le moment.</b> Réessayez plus tard ; le reste de l\'appli fonctionne normalement.'}
+// --- Page recette ---
+const slugIx=s=>DET.findIndex(d=>d[0]===s);
+function openRec(ix){location.hash='recette-'+DET[ix][0]}
+function showRec(){
+ const m=/^#recette-(.+)$/.exec(location.hash);const v=$('recView');
+ const ix=m?slugIx(m[1]):-1;
+ if(ix<0){if(!v.hidden){v.hidden=true;document.body.style.overflow='';}return}
+ const r=RECS[ix],d=DET[ix],on=sel.includes(ix);
+ const kind=[7,8,9,10,13].includes(ix)?'Dessert ou goûter':[5,16].includes(ix)?'Soupe':ix===11?'Salade':'Plat';
+ const miss=r[1].filter(g=>!(g in HAVE));
+ $('rvBody').innerHTML=`<div class="wrap">
+ <div class="shead"><div class="stop"><div><div class="cat">${kind}</div><h1 id="rvTitle">${esc(r[0])}</h1><p>${esc(d[5])}</p></div><div class="shero">${ART(ix)}</div></div>
+ <div class="facts"><div><small>Préparation</small><b>${esc(d[1])}</b></div><div><small>Cuisson</small><b>${esc(d[2])}</b></div><div><small>Pour</small><b>${d[3]} pers.</b></div><div><small>Difficulté</small><b>${esc(d[4])}</b></div></div></div>
+ <div class="sgrid"><div><h2>Ingrédients</h2><ul class="ingl">${r[1].map(g=>{const h=g in HAVE,u=h&&HAVE[g]<=3;
+  return `<li class="${h?'ok':'no'}${u?' u':''}"><span class="k">${h?'✓':'+'}</span><span>${ING[g][0]} <small style="color:var(--mut)">· ${esc(d[6][g]||'')}</small></span><em>${h?(u?lab(HAVE[g]):'au frigo'):'à acheter'}</em></li>`}).join('')}</ul>
+  <p class="pant">Du placard : ${d[7].map(esc).join(' · ')}</p>
+  ${miss.length?`<div class="sact"><button type="button" data-cook="${ix}" class="${on?'done':''}">${on?'✓ Dans les courses':miss.length>1?'Ajouter les '+miss.length+' ingrédients manquants aux courses':'Ajouter l\'ingrédient manquant aux courses'}</button></div>`:'<p class="pant" style="color:var(--pine);font-weight:600">Vous avez tout ce qu\'il faut.</p>'}</div>
+ <div><h2>Préparation</h2><ol class="steps">${d[8].map(s=>'<li><span>'+esc(s)+'</span></li>').join('')}</ol>
+ <div class="tip"><b>Astuce anti-gaspi</b>${esc(d[9])}</div></div></div></div>`;
+ if(v.hidden){v.hidden=false;v.scrollTop=0;document.body.style.overflow='hidden';$('rvBack').focus()}
+}
+$('rvBack').onclick=()=>{location.hash='recettes'};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('recView').hidden)location.hash='recettes'});
+window.addEventListener('hashchange',showRec);
+
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)return openRec(+o.dataset.open);const d=e.target.closest('[data-del]');if(d)return delItem(d.dataset.del);
+ const c=e.target.closest('[data-cook]');if(c){const ix=+c.dataset.cook;sel=sel.includes(ix)?sel.filter(i=>i!==ix):[...sel,ix];saveLocal();render();showRec()}});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('fNom').value;if(!n.trim()||!$('fDate').value)return;
+ addItem(newItem(n,$('fQte').value,$('fDate').value));$('fNom').value='';$('fQte').value='';$('fNom').focus()});
+$('fDate').value=inDays(5);
+$('ingList').innerHTML=Object.values(ING).map(v=>`<option value="${v[0]}">`).join('');
+const QUICK=['oeuf','lait','yaourt','tomate','courgette','creme','jambon','poulet','salade','banane'];
+$('chips').innerHTML=QUICK.map(g=>`<button type="button" data-q="${g}">${ING[g][0]}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)addItem(newItem(ING[b.dataset.q][0],'',inDays(5)))});
+// Menu : souligne la section visible
+const links=[...document.querySelectorAll('#nav a')];
+const spy=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+en.target.id))}},{rootMargin:'-40% 0px -55% 0px'});
+['frigo','recettes','courses'].forEach(id=>spy.observe($(id)));
+render();showRec();
+// --- Lecture locale du ticket (Tesseract.js, sans envoi de la photo) ---
+const DICO=[
+['yaourt|yaourts|yaout|yogh|skyr','Yaourts',15,1],['fromage blanc|fromblanc|from blanc','Fromage blanc',12,1],['petit suisse|ptit suisse|p suisse','Petits-suisses',12,1],
+['lait|lt demi|demi ecr|1/2 ecr','Lait',7,1],['beurre|beur','Beurre',45,1],['creme|crem|cr fraiche|creme fr','Crème fraîche',15,1],
+['emmental|emment|rape|gruyere|comte|parmesan|fromage|from|camembert|camemb|brie|mozza|mozzarella|chevre|raclette|reblochon|roquefort|feta','Fromage',21,1],
+['oeuf|oeufs|oefs|oeuf plein air','Oeufs',21,1],['jambon|jamb|jbon','Jambon',5,1],['lardon|lardons|lard','Lardons',10,1],['bacon','Bacon',10,1],
+['poulet|pltr|filet poulet|blanc poulet|aiguillette','Poulet',2,1],['dinde','Dinde',2,1],['steak|hache|boeuf|bf hache','Viande hachée',2,1],['porc|cote porc|roti','Porc',3,1],
+['saucisse|saucis|chipo|merguez','Saucisses',4,1],['chorizo|saucisson','Saucisson',30,1],['saumon|cabillaud|colin|poisson|crevette|merlu','Poisson',2,1],
+['salade|laitue|batavia|mache|roquette|iceberg','Salade',4,1],['tomate|tomat|tom grappe|tomates cerises','Tomates',5,1],['concombre|concomb','Concombre',6,1],
+['carotte|carot|carottes','Carottes',14,1],['courgette|courg','Courgettes',6,1],['poivron|poivr','Poivrons',7,1],['aubergine|auberg','Aubergines',6,1],
+['brocoli|broco','Brocoli',5,1],['chou fleur|choufleur','Chou-fleur',7,1],['epinard|epinards|epin','Épinards',4,1],['haricot vert|haricots verts|har vert','Haricots verts',5,1],
+['champignon|champi|champ paris','Champignons',4,1],['oignon|oign','Oignons',30,0],['ail|tete ail','Ail',30,0],['echalote|echal','Échalotes',30,0],
+['pomme de terre|pommes de terre|pdt|p de terre|patate','Pommes de terre',21,0],['poireau|poir eau','Poireaux',7,1],['avocat','Avocats',4,1],
+['pomme|pommes|golden|gala|pink lady','Pommes',21,1],['poire','Poires',7,1],['banane|banan','Bananes',5,0],['orange','Oranges',14,0],['citron','Citrons',21,0],
+['clementine|mandarine|clem','Clémentines',10,0],['raisin','Raisin',5,1],['fraise','Fraises',3,1],['kiwi','Kiwis',10,0],['melon','Melon',5,0],
+['pain de mie|pain mie','Pain de mie',7,0],['baguette|bagu|pain|tradition|campagne','Pain',2,0],['brioche','Brioche',7,0],
+['quiche','Quiche',3,1],['pizza','Pizza',3,1],['pate brisee|pate feuil|pate a tarte','Pâte à tarte',10,1],['compote','Compote',20,1],['jus','Jus de fruits',7,1],
+['houmous|hummus','Houmous',6,1],['tofu','Tofu',10,1],
+['pates|spaghetti|penne|coquillette|tagliatelle|fusilli|macaroni','Pâtes',365,0],['riz','Riz',365,0],['farine','Farine',240,0],['sucre','Sucre',730,0],
+['lentille','Lentilles',365,0],['thon','Thon',730,0],['sardine','Sardines',730,0]
+].map(([k,n,j,f])=>({k:k.split('|'),n,j,f:!!f}));
+const NONFOOD=/lessive|savon|shampo|papier|essuie|sac |cabas|eponge|dentifrice|deodor|couche|piles|liquide vaisselle|ticket|total|tva|carte|cb |rendu|especes|remise|fidelite|avantage|sous total|merci|magasin|siret|caisse/;
+function guessLine(raw){
+ const n=' '+norm(raw).replace(/[^a-z0-9/,. ]+/g,' ').replace(/\s+/g,' ')+' ';
+ if(NONFOOD.test(n))return null;
+ let best=null,len=0;
+ for(const d of DICO)for(const k of d.k){const hit=k.length<=4?n.includes(' '+k+' '):n.includes(k);if(hit&&k.length>len){best=d;len=k.length}}
+ if(!best){const toks=n.trim().split(' ').filter(t=>/^[a-z]{4,}$/.test(t));
+  for(const d of DICO)for(const k of d.k)for(const t of toks)if(k.replace(/ /g,'').startsWith(t)&&t.length>len){best=d;len=t.length}}
+ if(!best)return null;
+ const q=(n.match(/\b(\d+)\s?x\b|\bx\s?(\d+)\b/)||[]);const w=n.match(/\b(\d+(?:[.,]\d+)?)\s?(kg|g|cl|l)\b/);
+ return{nom:best.n,qte:q[1]||q[2]?(q[1]||q[2]):w?w[1]+' '+w[2]:'',jours:best.j,frais:best.f}}
+function loadTess(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('script'));document.head.appendChild(s)})}
+async function ocrTicket(blob,onP){
+ await loadTess();
+ const w=await Tesseract.createWorker('fra',1,{logger:m=>{if(m.status==='recognizing text')onP(Math.round(m.progress*100))}});
+ try{const {data}=await w.recognize(blob);return data.text}finally{w.terminate()}}
+
+// --- Scan du ticket de caisse (lecture par Claude, vérification avant ajout) ---
+let SAMPLE=null,scanCtl=null,scanRows=[];
+function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+ c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ko(new Error('image')),'image/jpeg',0.85)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('image'))};im.src=u})}
+const PROMPT=`Tu lis la photo d'un ticket de caisse de supermarché français. Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de la forme :
+{"date_ticket":"AAAA-MM-JJ ou null","articles":[{"nom":"...","quantite":"...","frais":true,"jours":7}],"ignores":["..."]}
+Règles :
+- "articles" : seulement les aliments et boissons. Écris "nom" en français courant, lisible, sans marque ni abréviation de caisse (ex. « YAOURT NAT BIO X4 » devient « Yaourts nature »).
+- "quantite" : nombre ou poids si visible (ex. "4", "500 g", "1 L"), sinon "".
+- "frais" : true pour ce qui se range au frigo ou les fruits et légumes frais ; false pour l'épicerie sèche, les conserves, les boissons non ouvertes.
+- "jours" : durée de conservation habituelle après l'achat d'un produit non entamé (ex. lait frais 7, yaourt 15, viande hachée 2, salade en sachet 4, oeufs 21, pâtes 365).
+- "ignores" : les autres lignes (hygiène, ménage, sacs, remises), en libellé court.
+- Si la photo n'est pas un ticket de caisse ou est illisible, renvoie {"date_ticket":null,"articles":[],"ignores":[],"erreur":"explication courte en français"}.`;
+function revShow(){$('rev').hidden=false;document.body.style.overflow='hidden'}
+function revClose(){if(scanCtl)scanCtl.abort();scanCtl=null;$('rev').hidden=true;document.body.style.overflow='';$('scanFile').value=''}
+function addD(base,n){const d=parse(base);d.setDate(d.getDate()+Math.max(1,Math.min(730,Math.round(+n||7))));return ymd(d)}
+function revRender(){
+ const on=scanRows.filter(r=>r.on).length;
+ $('revList').innerHTML=scanRows.length?`<li class="hd"><span></span><span>Aliment</span><span class="q">Quantité</span><span>Périme le</span></li>`+scanRows.map((r,i)=>`<li class="${r.on?'':'off'}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption"></li>`).join(''):'';
+ $('revOk').hidden=!scanRows.length;$('revOk').textContent=on?`Ajouter ${on} aliment${on>1?'s':''} au frigo`:'Rien à ajouter';$('revOk').disabled=!on}
+async function scanTicket(file){
+ if(!file)return;if(!SAMPLE)return scanLocal(file);
+ scanRows=[];$('revList').innerHTML='';$('revOther').textContent='';$('revOk').hidden=true;
+ $('revT').textContent='Lecture du ticket';$('revMsg').innerHTML='<span class="spin"></span>Je repère les aliments achetés…';
+ const url=URL.createObjectURL(file);$('revImg').src=url;revShow();
+ try{
+  const blob=await shrink(file);scanCtl=new AbortController();
+  const r=await SAMPLE.json(PROMPT,{images:[blob],signal:scanCtl.signal,modelTier:'default'});
+  if($('rev').hidden)return;
+  const arts=Array.isArray(r&&r.articles)?r.articles:[];
+  const base=(r&&typeof r.date_ticket==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date_ticket)&&days(r.date_ticket)<=0&&days(r.date_ticket)>-60)?r.date_ticket:ymd(today());
+  scanRows=arts.filter(a=>a&&a.nom).slice(0,60).map(a=>({nom:String(a.nom).slice(0,60),qte:String(a.quantite||'').slice(0,20),date:addD(base,a.jours),on:a.frais!==false}));
+  const ign=Array.isArray(r&&r.ignores)?r.ignores.map(String).slice(0,30):[];
+  if(!scanRows.length){$('revT').textContent='Aucun aliment trouvé';$('revMsg').textContent=(r&&r.erreur)?String(r.erreur):'Essayez avec une photo plus nette, ticket bien à plat et entier.';return}
+  $('revT').textContent=scanRows.length+' aliment'+(scanRows.length>1?'s':'')+' reconnu'+(scanRows.length>1?'s':'');
+  $('revMsg').textContent=`Ticket du ${parse(base).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}. Les dates sont estimées d'après la durée de conservation habituelle : corrigez-les avec celles des emballages. Les produits d'épicerie sont décochés.`;
+  $('revOther').textContent=ign.length?'Non retenus : '+ign.join(', ')+'.':'';
+  revRender();
+ }catch(e){if($('rev').hidden)return;$('revT').textContent='Lecture impossible';
+  $('revMsg').textContent=e&&e.code==='rate_limited'?'Trop de demandes d\'un coup. Réessayez dans une minute.':e&&e.code==='not_granted'?'La lecture des photos n\'a pas été autorisée.':'Le ticket n\'a pas pu être lu. Réessayez avec une photo plus nette.'}
+ finally{scanCtl=null}}
+async function scanLocal(file){
+ scanRows=[];$('revList').innerHTML='';$('revOther').textContent='';$('revOk').hidden=true;
+ $('revT').textContent='Lecture du ticket';$('revMsg').innerHTML='<span class="spin"></span>Préparation de la lecture (la première fois, quelques secondes)…';
+ $('revImg').src=URL.createObjectURL(file);revShow();const run=scanRows;
+ try{const blob=await shrink(file);
+  const txt=await ocrTicket(blob,p=>{if(!$('rev').hidden)$('revMsg').innerHTML='<span class="spin"></span>Lecture du ticket… '+p+' %'});
+  if($('rev').hidden)return;
+  const lines=txt.split('\n').map(l=>l.trim()).filter(l=>l.length>2);
+  const dm=txt.match(/\b(\d{2})[\/.-](\d{2})[\/.-](\d{2,4})\b/);let base=ymd(today());
+  if(dm){const y=dm[3].length===2?'20'+dm[3]:dm[3];const c=y+'-'+dm[2]+'-'+dm[1];if(/^\d{4}-\d{2}-\d{2}$/.test(c)&&!isNaN(parse(c))&&days(c)<=0&&days(c)>-60)base=c}
+  const seen=new Set();
+  for(const l of lines){const g=guessLine(l);if(!g)continue;const key=g.nom+'|'+g.qte;if(seen.has(key))continue;seen.add(key);
+   scanRows.push({nom:g.nom,qte:g.qte,date:addD(base,g.jours),on:g.frais})}
+  if(!scanRows.length){$('revT').textContent='Aucun aliment reconnu';$('revMsg').textContent='Essayez avec une photo plus nette, prise de face, ticket bien à plat et éclairé. Vous pouvez aussi ajouter vos aliments à la main.';return}
+  $('revT').textContent=scanRows.length+' aliment'+(scanRows.length>1?'s':'')+' reconnu'+(scanRows.length>1?'s':'');
+  $('revMsg').textContent='Lu sur votre appareil, la photo n\'est envoyée nulle part. Vérifiez la liste : la lecture automatique peut se tromper. Les dates sont estimées, corrigez-les avec celles des emballages.';
+  revRender();
+ }catch(e){if($('rev').hidden)return;$('revT').textContent='Lecture impossible';$('revMsg').textContent='Le module de lecture n\'a pas pu se charger. Vérifiez votre connexion et réessayez.'}}
+$('scanBtn').onclick=()=>$('scanFile').click();
+$('scanFile').onchange=e=>scanTicket(e.target.files[0]);
+$('revCancel').onclick=revClose;
+$('rev').addEventListener('click',e=>{if(e.target.id==='rev')revClose()});
+$('revList').addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rd!==undefined)scanRows[+d.rd].date=t.value});
+$('revOk').onclick=()=>{const keep=scanRows.filter(r=>r.on&&r.nom.trim()&&r.date);keep.forEach(r=>addItem(newItem(r.nom,r.qte,r.date)));revClose();
+ $('toastMsg').textContent=keep.length+' aliment'+(keep.length>1?'s':'')+' ajouté'+(keep.length>1?'s':'')+' depuis le ticket';last=null;$('undo').hidden=true;$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>{$('toast').classList.remove('on');$('undo').hidden=false},5000)};
+$('scan').hidden=false;
+(async()=>{try{if(!window.claude||!claude.use)return;const s=await claude.use('sample');if(!s)return;const l=s.limits?await s.limits():null;if(l&&!l.images)return;SAMPLE=s;$('scan').hidden=false}catch(e){}})();
+
+
+}
+</script>
+</body>
+</html>

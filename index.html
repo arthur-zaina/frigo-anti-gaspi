@@ -85,6 +85,10 @@ input:focus{border-color:var(--ink)}
 .it .q{color:var(--mut);font-size:14px;white-space:nowrap}
 .del{background:transparent;color:var(--mut);padding:0 8px;min-width:44px;font-weight:500;font-size:14px}
 .del:hover{color:var(--tom)}
+.it .acts{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.it.edit{background:var(--soft);padding:12px;grid-template-columns:84px minmax(0,1fr) auto}.eRow{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}.eRow label{margin:0;font-size:13px;display:flex;flex-direction:column;gap:3px}.eRow input{min-height:40px;width:auto;max-width:170px}
+.save{background:var(--tom);color:#fff;min-height:40px;padding:6px 14px}
+@media(max-width:600px){.it.edit{grid-template-columns:minmax(0,1fr)}.it.edit .d{display:none}}
 @media(max-width:600px){.it{grid-template-columns:70px minmax(0,1fr) auto}.it .q{display:none}}
 .empty{border:1px dashed var(--line);border-radius:6px;padding:32px 20px;text-align:center;color:var(--mut)}
 .empty button{margin-top:14px;background:var(--ink);color:var(--bg)}
@@ -172,6 +176,9 @@ footer .logo{color:#fff}footer p{margin:0 0 8px}
 .revList li{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .revList li.off{opacity:.45}.revList input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--tom)}
 .revList input{min-height:40px;padding:6px 8px}
+.revList li.grp{display:block;border-bottom:0;padding:18px 0 2px}.revList li.grp b{font:600 18px Fraunces,serif;display:block}.revList li.grp small{color:var(--mut);font-size:14px}
+.revList li.need input[type=date]{border-color:var(--tom);box-shadow:0 0 0 1px var(--tom)}
+.revAct .ok:disabled{background:var(--line);color:var(--mut);cursor:not-allowed}
 .revList .hd{font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink)}
 @media(max-width:600px){.revList li{grid-template-columns:28px minmax(0,1fr) 140px}.revList .q{display:none}}
 .revOther{font-size:14px;color:var(--mut);margin:12px 0 0}
@@ -440,7 +447,7 @@ const lab=d=>d<0?'Dépassé':d===0?"Aujourd'hui":d===1?'Demain':'Dans '+d+' j';
 const cls=d=>d<0?'x':d<=1?'r':d<=3?'y':'g';
 const $=id=>document.getElementById(id);
 
-let HAVE={};let items=[],sel=[],db=null,uid=null,last=null;
+let editId=null;let HAVE={};let items=[],sel=[],db=null,uid=null,last=null;
 const LS='frigo.v1',LSS='frigo.courses.v1';
 try{items=JSON.parse(localStorage.getItem(LS))||[];sel=JSON.parse(localStorage.getItem(LSS))||[]}catch(e){}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items));localStorage.setItem(LSS,JSON.stringify(sel))}catch(e){}}
@@ -466,7 +473,8 @@ function render(){
   :`<li class="none" style="display:block">${list.length?'Rien ne périme dans les 3 prochains jours.':'Votre frigo est encore vide. Ajoutez un premier aliment ou essayez avec un exemple, plus bas.'}</li>`;
  const S=[['À finir vite',i=>days(i.date)<=3],['Cette semaine',i=>{const d=days(i.date);return d>3&&d<=7}],['Plus tard',i=>days(i.date)>7]];
  $('shelves').innerHTML=list.length?S.map(([n,f])=>{const l=list.filter(f);return l.length?`<div class="group"><h3>${n}<span>${l.length} aliment${l.length>1?'s':''}</span></h3>${l.map(i=>{const d=days(i.date);
-  return `<div class="it"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><small>${fdate(i.date)}${i.ing?'':' · pas utilisé dans les recettes'}</small></div><span class="q">${esc(i.qte)}</span><button class="del" data-del="${esc(i.id)}" aria-label="Retirer ${esc(i.nom)}">Retirer</button></div>`}).join('')}</div>`:''}).join('')
+  if(i.id===editId)return `<form class="it edit" data-save="${esc(i.id)}"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><div class="eRow"><label>Périme le<input type="date" name="date" value="${esc(i.date)}" required></label><label>Quantité<input name="qte" value="${esc(i.qte)}"></label></div></div><span class="acts"><button class="save" type="submit">Enregistrer</button><button class="del" type="button" data-cancel="1">Annuler</button></span></form>`;
+  return `<div class="it"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><small>${fdate(i.date)}${i.ing?'':' · pas utilisé dans les recettes'}</small></div><span class="q">${esc(i.qte)}</span><span class="acts"><button class="del" data-edit="${esc(i.id)}" aria-label="Modifier ${esc(i.nom)}">Modifier</button><button class="del" data-del="${esc(i.id)}" aria-label="Retirer ${esc(i.nom)}">Retirer</button></span></div>`}).join('')}</div>`:''}).join('')
   :`<div class="empty"><h3>Le frigo est vide</h3><p>Ajoutez vos aliments avec le formulaire, ou chargez un exemple pour découvrir l'appli.</p><button id="demoFill" type="button">Charger un exemple</button></div>`;
  const df=$('demoFill');if(df)df.onclick=()=>[['Yaourts nature','4','1'],['Crème fraîche','20 cl','2'],['Courgettes','3','3'],['Oeufs','6','9'],['Lardons','200 g','4'],['Lait','1 L','6'],['Tomates','5','2'],['Bananes','3','1'],['Fromage râpé','200 g','12']].forEach(([n,q,d])=>addItem(newItem(n,q,inDays(+d))));
  const have=HAVE={};for(const i of items){if(!i.ing)continue;const d=days(i.date);if(d<0)continue;if(!(i.ing in have)||d<have[i.ing])have[i.ing]=d}
@@ -547,7 +555,12 @@ $('rvBack').onclick=()=>{location.hash='recettes'};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('recView').hidden)location.hash='recettes'});
 window.addEventListener('hashchange',showRec);
 
-document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)return openRec(+o.dataset.open);const d=e.target.closest('[data-del]');if(d)return delItem(d.dataset.del);
+async function updItem(it){if(db){try{await col().doc(it.id).set(it);return}catch(e){}}items=items.map(x=>x.id===it.id?it:x);saveLocal();render()}
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-save]');if(!f)return;e.preventDefault();const it=items.find(x=>x.id===f.dataset.save);if(!it)return;
+ const dt=f.elements.date.value;if(!dt)return;editId=null;updItem({...it,date:dt,qte:f.elements.qte.value.trim()});if(!db)return;render()});
+document.addEventListener('click',e=>{const ed=e.target.closest('[data-edit]');if(ed){editId=ed.dataset.edit;render();const f=document.querySelector('[data-save] input[type=date]');if(f)f.focus();return}
+ if(e.target.closest('[data-cancel]')){editId=null;render();return}
+const o=e.target.closest('[data-open]');if(o)return openRec(+o.dataset.open);const d=e.target.closest('[data-del]');if(d)return delItem(d.dataset.del);
  const c=e.target.closest('[data-cook]');if(c){const ix=+c.dataset.cook;sel=sel.includes(ix)?sel.filter(i=>i!==ix):[...sel,ix];saveLocal();render();showRec()}});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('fNom').value;if(!n.trim()||!$('fDate').value)return;
  addItem(newItem(n,$('fQte').value,$('fDate').value));$('fNom').value='';$('fQte').value='';$('fNom').focus()});
@@ -592,7 +605,8 @@ function guessLine(raw){
   for(const d of DICO)for(const k of d.k)for(const t of toks)if(k.replace(/ /g,'').startsWith(t)&&t.length>len){best=d;len=t.length}}
  if(!best)return null;
  const q=(n.match(/\b(\d+)\s?x\b|\bx\s?(\d+)\b/)||[]);const w=n.match(/\b(\d+(?:[.,]\d+)?)\s?(kg|g|cl|l)\b/);
- return{nom:best.n,qte:q[1]||q[2]?(q[1]||q[2]):w?w[1]+' '+w[2]:'',jours:best.j,frais:best.f}}
+ return{nom:best.n,qte:q[1]||q[2]?(q[1]||q[2]):w?w[1]+' '+w[2]:'',jours:best.j,frais:best.f,vrac:VRAC.has(best.n)}}
+const VRAC=new Set(['Salade','Tomates','Concombre','Carottes','Courgettes','Poivrons','Aubergines','Brocoli','Chou-fleur','Épinards','Haricots verts','Champignons','Oignons','Ail','Échalotes','Pommes de terre','Poireaux','Avocats','Pommes','Poires','Bananes','Oranges','Citrons','Clémentines','Raisin','Fraises','Kiwis','Melon','Pain','Brioche']);
 function loadTess(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('script'));document.head.appendChild(s)})}
 async function ocrTicket(blob,onP){
  await loadTess();
@@ -604,21 +618,28 @@ let SAMPLE=null,scanCtl=null,scanRows=[];
 function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ko(new Error('image')),'image/jpeg',0.85)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('image'))};im.src=u})}
 const PROMPT=`Tu lis la photo d'un ticket de caisse de supermarché français. Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de la forme :
-{"date_ticket":"AAAA-MM-JJ ou null","articles":[{"nom":"...","quantite":"...","frais":true,"jours":7}],"ignores":["..."]}
+{"date_ticket":"AAAA-MM-JJ ou null","articles":[{"nom":"...","quantite":"...","frais":true,"vrac":false,"jours":7}],"ignores":["..."]}
 Règles :
 - "articles" : seulement les aliments et boissons. Écris "nom" en français courant, lisible, sans marque ni abréviation de caisse (ex. « YAOURT NAT BIO X4 » devient « Yaourts nature »).
 - "quantite" : nombre ou poids si visible (ex. "4", "500 g", "1 L"), sinon "".
 - "frais" : true pour ce qui se range au frigo ou les fruits et légumes frais ; false pour l'épicerie sèche, les conserves, les boissons non ouvertes.
+- "vrac" : true pour les fruits et légumes frais, le pain et tout produit vendu au poids ou à la pièce sans date imprimée ; false pour les produits emballés qui portent une date (yaourt, lait, viande en barquette, fromage, salade en sachet…).
 - "jours" : durée de conservation habituelle après l'achat d'un produit non entamé (ex. lait frais 7, yaourt 15, viande hachée 2, salade en sachet 4, oeufs 21, pâtes 365).
 - "ignores" : les autres lignes (hygiène, ménage, sacs, remises), en libellé court.
 - Si la photo n'est pas un ticket de caisse ou est illisible, renvoie {"date_ticket":null,"articles":[],"ignores":[],"erreur":"explication courte en français"}.`;
 function revShow(){$('rev').hidden=false;document.body.style.overflow='hidden'}
 function revClose(){if(scanCtl)scanCtl.abort();scanCtl=null;$('rev').hidden=true;document.body.style.overflow='';$('scanFile').value=''}
 function addD(base,n){const d=parse(base);d.setDate(d.getDate()+Math.max(1,Math.min(730,Math.round(+n||7))));return ymd(d)}
+function revRow(r,i){const miss=r.on&&!r.date;return `<li class="${r.on?'':'off'}${miss?' need':''}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption de ${esc(r.nom)}"></li>`}
 function revRender(){
- const on=scanRows.filter(r=>r.on).length;
- $('revList').innerHTML=scanRows.length?`<li class="hd"><span></span><span>Aliment</span><span class="q">Quantité</span><span>Périme le</span></li>`+scanRows.map((r,i)=>`<li class="${r.on?'':'off'}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption"></li>`).join(''):'';
- $('revOk').hidden=!scanRows.length;$('revOk').textContent=on?`Ajouter ${on} aliment${on>1?'s':''} au frigo`:'Rien à ajouter';$('revOk').disabled=!on}
+ const on=scanRows.filter(r=>r.on),todo=on.filter(r=>!r.date).length;
+ const pk=scanRows.map((r,i)=>[r,i]).filter(([r])=>!r.vrac),vr=scanRows.map((r,i)=>[r,i]).filter(([r])=>r.vrac);
+ const hd=t=>`<li class="hd"><span></span><span>${t}</span><span class="q">Quantité</span><span>Périme le</span></li>`;
+ $('revList').innerHTML=(pk.length?`<li class="grp"><b>Produits emballés</b><small>Recopiez la date « à consommer jusqu'au » ou « de préférence avant » de l'emballage.</small></li>`+hd('Aliment')+pk.map(([r,i])=>revRow(r,i)).join(''):'')
+  +(vr.length?`<li class="grp"><b>Fruits, légumes et vrac</b><small>Sans date imprimée : durée moyenne de conservation après achat, modifiable.</small></li>`+hd('Aliment')+vr.map(([r,i])=>revRow(r,i)).join(''):'');
+ $('revOk').hidden=!scanRows.length;
+ $('revOk').textContent=!on.length?'Rien à ajouter':todo?`Encore ${todo} date${todo>1?'s':''} à indiquer`:`Ajouter ${on.length} aliment${on.length>1?'s':''} au frigo`;
+ $('revOk').disabled=!on.length||todo>0}
 async function scanTicket(file){
  if(!file)return;if(!SAMPLE)return scanLocal(file);
  scanRows=[];$('revList').innerHTML='';$('revOther').textContent='';$('revOk').hidden=true;
@@ -630,11 +651,11 @@ async function scanTicket(file){
   if($('rev').hidden)return;
   const arts=Array.isArray(r&&r.articles)?r.articles:[];
   const base=(r&&typeof r.date_ticket==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date_ticket)&&days(r.date_ticket)<=0&&days(r.date_ticket)>-60)?r.date_ticket:ymd(today());
-  scanRows=arts.filter(a=>a&&a.nom).slice(0,60).map(a=>({nom:String(a.nom).slice(0,60),qte:String(a.quantite||'').slice(0,20),date:addD(base,a.jours),on:a.frais!==false}));
+  scanRows=arts.filter(a=>a&&a.nom).slice(0,60).map(a=>({nom:String(a.nom).slice(0,60),qte:String(a.quantite||'').slice(0,20),date:a.vrac===true?addD(base,a.jours):'',vrac:a.vrac===true,on:a.frais!==false}));
   const ign=Array.isArray(r&&r.ignores)?r.ignores.map(String).slice(0,30):[];
   if(!scanRows.length){$('revT').textContent='Aucun aliment trouvé';$('revMsg').textContent=(r&&r.erreur)?String(r.erreur):'Essayez avec une photo plus nette, ticket bien à plat et entier.';return}
   $('revT').textContent=scanRows.length+' aliment'+(scanRows.length>1?'s':'')+' reconnu'+(scanRows.length>1?'s':'');
-  $('revMsg').textContent=`Ticket du ${parse(base).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}. Les dates sont estimées d'après la durée de conservation habituelle : corrigez-les avec celles des emballages. Les produits d'épicerie sont décochés.`;
+  $('revMsg').textContent=`Ticket du ${parse(base).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}. Indiquez la date imprimée sur chaque emballage. Pour les produits en vrac sans date, une durée moyenne est proposée. L'épicerie sèche est décochée.`;
   $('revOther').textContent=ign.length?'Non retenus : '+ign.join(', ')+'.':'';
   revRender();
  }catch(e){if($('rev').hidden)return;$('revT').textContent='Lecture impossible';
@@ -652,10 +673,10 @@ async function scanLocal(file){
   if(dm){const y=dm[3].length===2?'20'+dm[3]:dm[3];const c=y+'-'+dm[2]+'-'+dm[1];if(/^\d{4}-\d{2}-\d{2}$/.test(c)&&!isNaN(parse(c))&&days(c)<=0&&days(c)>-60)base=c}
   const seen=new Set();
   for(const l of lines){const g=guessLine(l);if(!g)continue;const key=g.nom+'|'+g.qte;if(seen.has(key))continue;seen.add(key);
-   scanRows.push({nom:g.nom,qte:g.qte,date:addD(base,g.jours),on:g.frais})}
+   scanRows.push({nom:g.nom,qte:g.qte,date:g.vrac?addD(base,g.jours):'',vrac:g.vrac,on:g.frais})}
   if(!scanRows.length){$('revT').textContent='Aucun aliment reconnu';$('revMsg').textContent='Essayez avec une photo plus nette, prise de face, ticket bien à plat et éclairé. Vous pouvez aussi ajouter vos aliments à la main.';return}
   $('revT').textContent=scanRows.length+' aliment'+(scanRows.length>1?'s':'')+' reconnu'+(scanRows.length>1?'s':'');
-  $('revMsg').textContent='Lu sur votre appareil, la photo n\'est envoyée nulle part. Vérifiez la liste : la lecture automatique peut se tromper. Les dates sont estimées, corrigez-les avec celles des emballages.';
+  $('revMsg').textContent='Lu sur votre appareil, la photo n\'est envoyée nulle part. Vérifiez la liste, la lecture automatique peut se tromper. Indiquez la date imprimée sur chaque emballage ; pour le vrac, une durée moyenne est proposée.';
   revRender();
  }catch(e){if($('rev').hidden)return;$('revT').textContent='Lecture impossible';$('revMsg').textContent='Le module de lecture n\'a pas pu se charger. Vérifiez votre connexion et réessayez.'}}
 $('scanBtn').onclick=()=>$('scanFile').click();
@@ -663,7 +684,8 @@ $('scanFile').onchange=e=>scanTicket(e.target.files[0]);
 $('revCancel').onclick=revClose;
 $('rev').addEventListener('click',e=>{if(e.target.id==='rev')revClose()});
 $('revList').addEventListener('input',e=>{const t=e.target,d=t.dataset;
- if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rd!==undefined)scanRows[+d.rd].date=t.value});
+ if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rd!==undefined){scanRows[+d.rd].date=t.value;const li=t.closest('li');if(li)li.classList.toggle('need',!t.value);revCount()}});
+function revCount(){const on=scanRows.filter(r=>r.on),todo=on.filter(r=>!r.date).length;$('revOk').textContent=!on.length?'Rien à ajouter':todo?`Encore ${todo} date${todo>1?'s':''} à indiquer`:`Ajouter ${on.length} aliment${on.length>1?'s':''} au frigo`;$('revOk').disabled=!on.length||todo>0}
 $('revOk').onclick=()=>{const keep=scanRows.filter(r=>r.on&&r.nom.trim()&&r.date);keep.forEach(r=>addItem(newItem(r.nom,r.qte,r.date)));revClose();
  $('toastMsg').textContent=keep.length+' aliment'+(keep.length>1?'s':'')+' ajouté'+(keep.length>1?'s':'')+' depuis le ticket';last=null;$('undo').hidden=true;$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>{$('toast').classList.remove('on');$('undo').hidden=false},5000)};
 $('scan').hidden=false;

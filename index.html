@@ -184,6 +184,7 @@ footer .logo{color:#fff}footer p{margin:0 0 8px}
 .revList li{display:grid;grid-template-columns:28px minmax(0,1fr) 80px 72px 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .revList li.off{opacity:.45}.revList input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--tom)}
 .revList input{min-height:40px;padding:6px 8px}
+.revList li.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink,#222);border-bottom:0;padding:12px 0 4px;font-weight:600}.revList li.tot b{font:700 20px Fraunces,serif}.revList li.tot small{color:var(--mut);font-weight:400}
 .revList li.grp{display:block;border-bottom:0;padding:18px 0 2px}.revList li.grp b{font:600 18px Fraunces,serif;display:block}.revList li.grp small{color:var(--mut);font-size:14px}
 .revList li.need input[type=date]{border-color:var(--tom);box-shadow:0 0 0 1px var(--tom)}
 .revAct .ok:disabled{background:var(--line);color:var(--mut);cursor:not-allowed}
@@ -667,13 +668,14 @@ Règles :
 function revShow(){$('rev').hidden=false;document.body.style.overflow='hidden'}
 function revClose(){if(scanCtl)scanCtl.abort();scanCtl=null;$('rev').hidden=true;document.body.style.overflow='';$('scanFile').value=''}
 function addD(base,n){const d=parse(base);d.setDate(d.getDate()+Math.max(1,Math.min(730,Math.round(+n||7))));return ymd(d)}
-function revRow(r,i){const miss=r.on&&!r.date;return `<li class="${r.on?'':'off'}${miss?' need':''}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input class="q" data-rp="${i}" inputmode="decimal" value="${r.prix!=null?String(r.prix).replace('.',','):''}" placeholder="€" aria-label="Prix payé"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption de ${esc(r.nom)}"></li>`}
+function revRow(r,i){const miss=r.on&&!r.date;return `<li class="${r.on?'':'off'}${miss?' need':''}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input class="q" data-rp="${i}" inputmode="decimal" value="${r.prix!=null?r.prix.toFixed(2).replace('.',','):''}" placeholder="€" aria-label="Prix payé"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption de ${esc(r.nom)}"></li>`}
+function revTot(){const el=$('revTot');if(!el)return;const on=scanRows.filter(r=>r.on),k=on.filter(r=>r.prix!=null);el.innerHTML=`<span>Total des aliments cochés${k.length<on.length?` <small>(${on.length-k.length} sans prix)</small>`:''}</span><b>${eurs(k.reduce((t,r)=>t+r.prix,0))}</b>`}
 function revRender(){
  const on=scanRows.filter(r=>r.on),todo=on.filter(r=>!r.date).length;
  const pk=scanRows.map((r,i)=>[r,i]).filter(([r])=>!r.vrac),vr=scanRows.map((r,i)=>[r,i]).filter(([r])=>r.vrac);
  const hd=t=>`<li class="hd"><span></span><span>${t}</span><span class="q">Quantité</span><span class="q">Prix</span><span>Périme le</span></li>`;
  $('revList').innerHTML=(pk.length?`<li class="grp"><b>Produits emballés</b><small>Recopiez la date « à consommer jusqu'au » ou « de préférence avant » de l'emballage.</small></li>`+hd('Aliment')+pk.map(([r,i])=>revRow(r,i)).join(''):'')
-  +(vr.length?`<li class="grp"><b>Fruits, légumes et vrac</b><small>Sans date imprimée : durée moyenne de conservation après achat, modifiable.</small></li>`+hd('Aliment')+vr.map(([r,i])=>revRow(r,i)).join(''):'');
+  +(vr.length?`<li class="grp"><b>Fruits, légumes et vrac</b><small>Sans date imprimée : durée moyenne de conservation après achat, modifiable.</small></li>`+hd('Aliment')+vr.map(([r,i])=>revRow(r,i)).join(''):'')+(scanRows.length?'<li class="tot" id="revTot"></li>':'');revTot();
  $('revOk').hidden=!scanRows.length;
  $('revOk').textContent=!on.length?'Rien à ajouter':todo?`Encore ${todo} date${todo>1?'s':''} à indiquer`:`Ajouter ${on.length} aliment${on.length>1?'s':''} au frigo`;
  $('revOk').disabled=!on.length||todo>0}
@@ -721,7 +723,7 @@ $('scanFile').onchange=e=>scanTicket(e.target.files[0]);
 $('revCancel').onclick=revClose;
 $('rev').addEventListener('click',e=>{if(e.target.id==='rev')revClose()});
 $('revList').addEventListener('input',e=>{const t=e.target,d=t.dataset;
- if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rp!==undefined)scanRows[+d.rp].prix=toPrix(t.value);else if(d.rd!==undefined){scanRows[+d.rd].date=t.value;const li=t.closest('li');if(li)li.classList.toggle('need',!t.value);revCount()}});
+ if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rp!==undefined){scanRows[+d.rp].prix=toPrix(t.value);revTot()}else if(d.rd!==undefined){scanRows[+d.rd].date=t.value;const li=t.closest('li');if(li)li.classList.toggle('need',!t.value);revCount()}});
 function revCount(){const on=scanRows.filter(r=>r.on),todo=on.filter(r=>!r.date).length;$('revOk').textContent=!on.length?'Rien à ajouter':todo?`Encore ${todo} date${todo>1?'s':''} à indiquer`:`Ajouter ${on.length} aliment${on.length>1?'s':''} au frigo`;$('revOk').disabled=!on.length||todo>0}
 $('revOk').onclick=()=>{const keep=scanRows.filter(r=>r.on&&r.nom.trim()&&r.date);keep.forEach(r=>addItem(newItem(r.nom,r.qte,r.date,r.prix)));revClose();
  $('toastMsg').textContent=keep.length+' aliment'+(keep.length>1?'s':'')+' ajouté'+(keep.length>1?'s':'')+' depuis le ticket';last=null;$('undo').hidden=true;$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>{$('toast').classList.remove('on');$('undo').hidden=false},5000)};

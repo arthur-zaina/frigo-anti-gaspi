@@ -69,6 +69,7 @@ nav a b{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border
 label{font-size:14px;font-weight:600;display:block;margin:12px 0 4px}
 input{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
 input:focus{border-color:var(--ink)}
+.row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}.row3>div:last-child{grid-column:1/-1}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
 .btnP{width:100%;margin-top:16px;background:var(--tom);color:#fff}.btnP:hover{background:var(--tomD)}
 .quick{margin-top:18px;font-size:14px;color:var(--mut)}
@@ -85,6 +86,13 @@ input:focus{border-color:var(--ink)}
 .it .q{color:var(--mut);font-size:14px;white-space:nowrap}
 .del{background:transparent;color:var(--mut);padding:0 8px;min-width:44px;font-weight:500;font-size:14px}
 .del:hover{color:var(--tom)}
+.group.bin{background:light-dark(#fdeee9,#2a1612);border-radius:6px;padding:14px 16px 6px;border:1px solid light-dark(#f3c3b5,#5a2a1f)}
+.group.bin h3{border-bottom-color:var(--tom);color:var(--tom)}
+.loss{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid light-dark(#f3c3b5,#5a2a1f)}
+.loss b{font:700 clamp(30px,4vw,40px)/1 Fraunces,serif;color:var(--tom);display:block}.loss span{font-size:14px;color:var(--mut)}
+.jAll{background:var(--tom);color:#fff}.bin .it{border-bottom-color:light-dark(#f3c3b5,#5a2a1f)}.bin .d.x{text-decoration:none;color:var(--tom);font-size:14px}
+.pv{font-weight:600;color:var(--ink)!important}.jet{color:var(--tom)!important;font-weight:600!important}
+.binTip,.binOk{font-size:14px;color:var(--mut);margin:10px 0 8px}.binOk{margin:0 0 22px}
 .it .acts{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
 .it.edit{background:var(--soft);padding:12px;grid-template-columns:84px minmax(0,1fr) auto}.eRow{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}.eRow label{margin:0;font-size:13px;display:flex;flex-direction:column;gap:3px}.eRow input{min-height:40px;width:auto;max-width:170px}
 .save{background:var(--tom);color:#fff;min-height:40px;padding:6px 14px}
@@ -173,7 +181,7 @@ footer .logo{color:#fff}footer p{margin:0 0 8px}
 .revHead{display:flex;gap:16px;align-items:flex-start}.revHead img{width:72px;height:96px;object-fit:cover;border-radius:4px;border:1px solid var(--line);flex:none}
 .revHead h2{font-size:26px}.revHead p{margin:6px 0 0;color:var(--mut);font-size:15px}
 .revList{list-style:none;margin:16px 0 0;padding:0}
-.revList li{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.revList li{display:grid;grid-template-columns:28px minmax(0,1fr) 80px 72px 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .revList li.off{opacity:.45}.revList input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--tom)}
 .revList input{min-height:40px;padding:6px 8px}
 .revList li.grp{display:block;border-bottom:0;padding:18px 0 2px}.revList li.grp b{font:600 18px Fraunces,serif;display:block}.revList li.grp small{color:var(--mut);font-size:14px}
@@ -223,8 +231,9 @@ footer .logo{color:#fff}footer p{margin:0 0 8px}
       <h3>Ajouter un aliment</h3>
       <form id="addForm" autocomplete="off">
         <label for="fNom">Aliment</label><input id="fNom" list="ingList" required placeholder="ex. yaourt">
-        <div class="row2">
+        <div class="row3">
           <div><label for="fQte">Quantité</label><input id="fQte" placeholder="ex. 4"></div>
+          <div><label for="fPrix">Prix payé</label><input id="fPrix" inputmode="decimal" placeholder="€"></div>
           <div><label for="fDate">Périme le</label><input id="fDate" type="date" required></div>
         </div>
         <button class="btnP" type="submit">Ajouter au frigo</button>
@@ -457,24 +466,49 @@ async function delItem(id){const it=items.find(i=>i.id===id);if(!it)return;last=
  if(db){try{await col().doc(id).delete()}catch(e){}}else{items=items.filter(i=>i.id!==id);saveLocal();render()}
  $('undo').hidden=false;$('toastMsg').textContent=it.nom+' retiré du frigo';$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
 $('undo').onclick=()=>{if(last){const it=last;last=null;if(!db)items=items.filter(i=>i.id!==it.id);addItem(it)}$('toast').classList.remove('on')};
-function newItem(nom,qte,date){return{id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:nom.trim(),qte:(qte||'').trim(),date,ing:match(nom),at:Date.now()}}
+function newItem(nom,qte,date,prix){const it={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:nom.trim(),qte:(qte||'').trim(),date,ing:match(nom),at:Date.now()};const p=toPrix(prix);if(p!=null)it.prix=p;return it}
+// Prix : celui payé si connu, sinon un prix moyen estimé (France, ordre de grandeur) pour les aliments reconnus
+function toPrix(v){if(v==null||v==='')return null;const n=parseFloat(String(v).replace(',','.').replace(/[^0-9.]/g,''));return isFinite(n)&&n>0&&n<1000?Math.round(n*100)/100:null}
+const EST={oeuf:2.2,lait:1.1,beurre:2.5,farine:1.1,fromage:2.4,creme:1.5,jambon:2.7,tomate:2.5,oignon:1.5,ail:1.2,pdt:2.5,carotte:1.4,courgette:2.3,poivron:2.0,champignon:1.8,epinards:2.4,poulet:6.5,riz:1.9,pates:1.2,lardons:2.3,yaourt:1.8,pomme:2.4,banane:1.9,citron:1.5,pain:1.1,salade:1.2,thon:3.5,lentilles:1.8,poireau:2.3,sucre:1.3,pate_brisee:1.5};
+const valeur=i=>i.prix!=null?{v:i.prix,est:false}:i.ing&&EST[i.ing]?{v:EST[i.ing],est:true}:{v:0,est:null};
+const eurs=v=>v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const LSJ='frigo.jete.v1';let jetes=[];try{jetes=JSON.parse(localStorage.getItem(LSJ))||[]}catch(e){}
+function saveJ(){try{localStorage.setItem(LSJ,JSON.stringify(jetes.slice(-500)))}catch(e){}}
+function moisJ(){const t=today(),k=t.getFullYear()+'-'+pad(t.getMonth()+1);const l=jetes.filter(j=>String(j.d).startsWith(k));return{n:l.length,v:l.reduce((a,j)=>a+(+j.v||0),0)}}
+async function jeter(ids){const l=items.filter(i=>ids.includes(i.id));if(!l.length)return;
+ for(const i of l){const x=valeur(i);jetes.push({nom:i.nom,v:x.v,est:x.est,d:ymd(today())})}saveJ();
+ if(db){for(const i of l){try{await col().doc(i.id).delete()}catch(e){}}}else{items=items.filter(i=>!ids.includes(i.id));saveLocal();render()}
+ const tot=l.reduce((a,i)=>a+valeur(i).v,0);
+ $('undo').hidden=true;$('toastMsg').textContent=`${l.length} aliment${l.length>1?'s':''} jeté${l.length>1?'s':''} : ${eurs(tot)} perdus`;$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>{$('toast').classList.remove('on');$('undo').hidden=false},5000)}
 function inDays(n){const t=today();t.setDate(t.getDate()+n);return ymd(t)}
 const fdate=s=>parse(s).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
 
+function editHTML(i){const d=days(i.date);return `<form class="it edit" data-save="${esc(i.id)}"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><div class="eRow"><label>Périme le<input type="date" name="date" value="${esc(i.date)}" required></label><label>Quantité<input name="qte" value="${esc(i.qte)}"></label><label>Prix payé<input name="prix" inputmode="decimal" value="${i.prix!=null?String(i.prix).replace('.',','):''}" placeholder="€"></label></div></div><span class="acts"><button class="save" type="submit">Enregistrer</button><button class="del" type="button" data-cancel="1">Annuler</button></span></form>`}
+function binHTML(bin){const m=moisJ();
+ if(!bin.length)return m.n?`<p class="binOk">Rien à jeter aujourd'hui. Ce mois-ci : ${m.n} aliment${m.n>1?'s':''} jeté${m.n>1?'s':''}, ${eurs(m.v)} perdus.</p>`:'';
+ const tot=bin.reduce((a,i)=>a+valeur(i).v,0),anyEst=bin.some(i=>valeur(i).est),unk=bin.filter(i=>valeur(i).est===null).length;
+ return `<div class="group bin"><h3>À jeter<span>${bin.length} aliment${bin.length>1?'s':''}</span></h3>
+ <div class="loss"><div><b>${eurs(tot)}</b><span>perdus${anyEst?' (dont prix estimés)':''}${unk?` · ${unk} sans prix connu`:''}</span></div><button class="jAll" data-jall="1">Tout jeter</button></div>
+ ${bin.map(i=>{const x=valeur(i);if(i.id===editId)return '';return `<div class="it"><span class="d x">${-days(i.date)} j de trop</span><div><b>${esc(i.nom)}</b><small>Périmé depuis le ${fdate(i.date)}${i.qte?' · '+esc(i.qte):''}</small></div><span class="q pv">${x.est===null?'prix ?':(x.est?'≈ ':'')+eurs(x.v)}</span><span class="acts"><button class="del" data-edit="${esc(i.id)}" aria-label="Changer la date de ${esc(i.nom)}">Modifier</button><button class="del jet" data-jet="${esc(i.id)}" aria-label="Jeter ${esc(i.nom)}">Jeté</button></span></div>`}).join('')}
+ ${bin.some(i=>i.id===editId)?bin.filter(i=>i.id===editId).map(i=>editHTML(i)).join(''):''}
+ <p class="binTip">Date « de préférence avant » (DDM) dépassée ? Le produit reste souvent bon : vérifiez l'aspect et l'odeur, puis corrigez la date avec « Modifier ».${m.n?` Ce mois-ci : ${eurs(m.v)} déjà jetés.`:''}</p></div>`}
 function render(){
  const list=[...items].sort((a,b)=>a.date.localeCompare(b.date));
  const soon=list.filter(i=>{const d=days(i.date);return d>=0&&d<=3});
  $('navN').textContent=list.length;
- $('heroTxt').textContent=list.length?(soon.length?`${soon.length} aliment${soon.length>1?'s':''} à finir d'ici 3 jours. Voici quoi manger en premier, et les recettes qui vont avec.`:'Rien d\'urgent pour l\'instant : tout tient au moins 4 jours.')
+ const nb=list.filter(i=>days(i.date)<0),pv=nb.reduce((a,i)=>a+valeur(i).v,0);
+ $('heroTxt').textContent=list.length?(nb.length?`${nb.length} aliment${nb.length>1?'s':''} dépassé${nb.length>1?'s':''} : ${eurs(pv)} partent à la poubelle. ${soon.length?soon.length+' autre'+(soon.length>1?'s':'')+' à finir d\'ici 3 jours pour ne pas en perdre plus.':''}`:soon.length?`${soon.length} aliment${soon.length>1?'s':''} à finir d'ici 3 jours. Voici quoi manger en premier, et les recettes qui vont avec.`:'Rien d\'urgent pour l\'instant : tout tient au moins 4 jours.')
   :"Notez vos aliments et leur date : l'appli vous dit quoi manger en premier et quelles recettes en tirer.";
  const top=list.filter(i=>days(i.date)<=3).slice(0,5);
  $('prioN').textContent=list.length?top.length+' sur '+list.length:'';
  $('prio').innerHTML=top.length?top.map(i=>{const d=days(i.date);return `<li><b class="${d<0?'r':cls(d)}">${lab(d)}</b><span>${esc(i.nom)}${i.qte?' <small>· '+esc(i.qte)+'</small>':''}</span></li>`}).join('')
   :`<li class="none" style="display:block">${list.length?'Rien ne périme dans les 3 prochains jours.':'Votre frigo est encore vide. Ajoutez un premier aliment ou essayez avec un exemple, plus bas.'}</li>`;
- const S=[['À finir vite',i=>days(i.date)<=3],['Cette semaine',i=>{const d=days(i.date);return d>3&&d<=7}],['Plus tard',i=>days(i.date)>7]];
- $('shelves').innerHTML=list.length?S.map(([n,f])=>{const l=list.filter(f);return l.length?`<div class="group"><h3>${n}<span>${l.length} aliment${l.length>1?'s':''}</span></h3>${l.map(i=>{const d=days(i.date);
-  if(i.id===editId)return `<form class="it edit" data-save="${esc(i.id)}"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><div class="eRow"><label>Périme le<input type="date" name="date" value="${esc(i.date)}" required></label><label>Quantité<input name="qte" value="${esc(i.qte)}"></label></div></div><span class="acts"><button class="save" type="submit">Enregistrer</button><button class="del" type="button" data-cancel="1">Annuler</button></span></form>`;
-  return `<div class="it"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><small>${fdate(i.date)}${i.ing?'':' · pas utilisé dans les recettes'}</small></div><span class="q">${esc(i.qte)}</span><span class="acts"><button class="del" data-edit="${esc(i.id)}" aria-label="Modifier ${esc(i.nom)}">Modifier</button><button class="del" data-del="${esc(i.id)}" aria-label="Retirer ${esc(i.nom)}">Retirer</button></span></div>`}).join('')}</div>`:''}).join('')
+ const S=[['À finir vite',i=>{const d=days(i.date);return d>=0&&d<=3}],['Cette semaine',i=>{const d=days(i.date);return d>3&&d<=7}],['Plus tard',i=>days(i.date)>7]];
+ const bin=list.filter(i=>days(i.date)<0);
+ $('shelves').innerHTML=list.length?binHTML(bin)+S.map(([n,f])=>{const l=list.filter(f);return l.length?`<div class="group"><h3>${n}<span>${l.length} aliment${l.length>1?'s':''}</span></h3>${l.map(i=>{const d=days(i.date);
+  if(i.id===editId)return editHTML(i);
+
+  return `<div class="it"><span class="d ${cls(d)}">${lab(d)}</span><div><b>${esc(i.nom)}</b><small>${fdate(i.date)}${i.prix!=null?' · '+eurs(i.prix):''}${i.ing?'':' · pas utilisé dans les recettes'}</small></div><span class="q">${esc(i.qte)}</span><span class="acts"><button class="del" data-edit="${esc(i.id)}" aria-label="Modifier ${esc(i.nom)}">Modifier</button><button class="del" data-del="${esc(i.id)}" aria-label="Retirer ${esc(i.nom)}">Retirer</button></span></div>`}).join('')}</div>`:''}).join('')
   :`<div class="empty"><h3>Le frigo est vide</h3><p>Ajoutez vos aliments avec le formulaire, ou chargez un exemple pour découvrir l'appli.</p><button id="demoFill" type="button">Charger un exemple</button></div>`;
  const df=$('demoFill');if(df)df.onclick=()=>[['Yaourts nature','4','1'],['Crème fraîche','20 cl','2'],['Courgettes','3','3'],['Oeufs','6','9'],['Lardons','200 g','4'],['Lait','1 L','6'],['Tomates','5','2'],['Bananes','3','1'],['Fromage râpé','200 g','12']].forEach(([n,q,d])=>addItem(newItem(n,q,inDays(+d))));
  const have=HAVE={};for(const i of items){if(!i.ing)continue;const d=days(i.date);if(d<0)continue;if(!(i.ing in have)||d<have[i.ing])have[i.ing]=d}
@@ -557,13 +591,14 @@ window.addEventListener('hashchange',showRec);
 
 async function updItem(it){if(db){try{await col().doc(it.id).set(it);return}catch(e){}}items=items.map(x=>x.id===it.id?it:x);saveLocal();render()}
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-save]');if(!f)return;e.preventDefault();const it=items.find(x=>x.id===f.dataset.save);if(!it)return;
- const dt=f.elements.date.value;if(!dt)return;editId=null;updItem({...it,date:dt,qte:f.elements.qte.value.trim()});if(!db)return;render()});
-document.addEventListener('click',e=>{const ed=e.target.closest('[data-edit]');if(ed){editId=ed.dataset.edit;render();const f=document.querySelector('[data-save] input[type=date]');if(f)f.focus();return}
+ const dt=f.elements.date.value;if(!dt)return;editId=null;(()=>{const u={...it,date:dt,qte:f.elements.qte.value.trim()};const p=toPrix(f.elements.prix.value);if(p!=null)u.prix=p;else delete u.prix;updItem(u)})();if(!db)return;render()});
+document.addEventListener('click',e=>{const jt=e.target.closest('[data-jet]');if(jt)return jeter([jt.dataset.jet]);if(e.target.closest('[data-jall]'))return jeter(items.filter(i=>days(i.date)<0).map(i=>i.id));
+ const ed=e.target.closest('[data-edit]');if(ed){editId=ed.dataset.edit;render();const f=document.querySelector('[data-save] input[type=date]');if(f)f.focus();return}
  if(e.target.closest('[data-cancel]')){editId=null;render();return}
 const o=e.target.closest('[data-open]');if(o)return openRec(+o.dataset.open);const d=e.target.closest('[data-del]');if(d)return delItem(d.dataset.del);
  const c=e.target.closest('[data-cook]');if(c){const ix=+c.dataset.cook;sel=sel.includes(ix)?sel.filter(i=>i!==ix):[...sel,ix];saveLocal();render();showRec()}});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('fNom').value;if(!n.trim()||!$('fDate').value)return;
- addItem(newItem(n,$('fQte').value,$('fDate').value));$('fNom').value='';$('fQte').value='';$('fNom').focus()});
+ addItem(newItem(n,$('fQte').value,$('fDate').value,$('fPrix').value));$('fNom').value='';$('fQte').value='';$('fPrix').value='';$('fNom').focus()});
 $('fDate').value=inDays(5);
 $('ingList').innerHTML=Object.values(ING).map(v=>`<option value="${v[0]}">`).join('');
 const QUICK=['oeuf','lait','yaourt','tomate','courgette','creme','jambon','poulet','salade','banane'];
@@ -605,7 +640,8 @@ function guessLine(raw){
   for(const d of DICO)for(const k of d.k)for(const t of toks)if(k.replace(/ /g,'').startsWith(t)&&t.length>len){best=d;len=t.length}}
  if(!best)return null;
  const q=(n.match(/\b(\d+)\s?x\b|\bx\s?(\d+)\b/)||[]);const w=n.match(/\b(\d+(?:[.,]\d+)?)\s?(kg|g|cl|l)\b/);
- return{nom:best.n,qte:q[1]||q[2]?(q[1]||q[2]):w?w[1]+' '+w[2]:'',jours:best.j,frais:best.f,vrac:VRAC.has(best.n)}}
+ const pm=raw.match(/(\d+[.,]\d{2})\s*(?:€|eur)?\s*[a-z*]?\s*$/i);
+ return{prix:pm?toPrix(pm[1]):null,nom:best.n,qte:q[1]||q[2]?(q[1]||q[2]):w?w[1]+' '+w[2]:'',jours:best.j,frais:best.f,vrac:VRAC.has(best.n)}}
 const VRAC=new Set(['Salade','Tomates','Concombre','Carottes','Courgettes','Poivrons','Aubergines','Brocoli','Chou-fleur','Épinards','Haricots verts','Champignons','Oignons','Ail','Échalotes','Pommes de terre','Poireaux','Avocats','Pommes','Poires','Bananes','Oranges','Citrons','Clémentines','Raisin','Fraises','Kiwis','Melon','Pain','Brioche']);
 function loadTess(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>ko(new Error('script'));document.head.appendChild(s)})}
 async function ocrTicket(blob,onP){
@@ -618,9 +654,10 @@ let SAMPLE=null,scanCtl=null,scanRows=[];
 function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ko(new Error('image')),'image/jpeg',0.85)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('image'))};im.src=u})}
 const PROMPT=`Tu lis la photo d'un ticket de caisse de supermarché français. Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de la forme :
-{"date_ticket":"AAAA-MM-JJ ou null","articles":[{"nom":"...","quantite":"...","frais":true,"vrac":false,"jours":7}],"ignores":["..."]}
+{"date_ticket":"AAAA-MM-JJ ou null","articles":[{"nom":"...","quantite":"...","prix":2.15,"frais":true,"vrac":false,"jours":7}],"ignores":["..."]}
 Règles :
 - "articles" : seulement les aliments et boissons. Écris "nom" en français courant, lisible, sans marque ni abréviation de caisse (ex. « YAOURT NAT BIO X4 » devient « Yaourts nature »).
+- "prix" : prix payé pour la ligne en euros (nombre, remise déduite si elle est sur la ligne suivante), sinon null.
 - "quantite" : nombre ou poids si visible (ex. "4", "500 g", "1 L"), sinon "".
 - "frais" : true pour ce qui se range au frigo ou les fruits et légumes frais ; false pour l'épicerie sèche, les conserves, les boissons non ouvertes.
 - "vrac" : true pour les fruits et légumes frais, le pain et tout produit vendu au poids ou à la pièce sans date imprimée ; false pour les produits emballés qui portent une date (yaourt, lait, viande en barquette, fromage, salade en sachet…).
@@ -630,11 +667,11 @@ Règles :
 function revShow(){$('rev').hidden=false;document.body.style.overflow='hidden'}
 function revClose(){if(scanCtl)scanCtl.abort();scanCtl=null;$('rev').hidden=true;document.body.style.overflow='';$('scanFile').value=''}
 function addD(base,n){const d=parse(base);d.setDate(d.getDate()+Math.max(1,Math.min(730,Math.round(+n||7))));return ymd(d)}
-function revRow(r,i){const miss=r.on&&!r.date;return `<li class="${r.on?'':'off'}${miss?' need':''}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption de ${esc(r.nom)}"></li>`}
+function revRow(r,i){const miss=r.on&&!r.date;return `<li class="${r.on?'':'off'}${miss?' need':''}"><input type="checkbox" data-ri="${i}" ${r.on?'checked':''} aria-label="Garder ${esc(r.nom)}"><input data-rn="${i}" value="${esc(r.nom)}" aria-label="Nom"><input class="q" data-rq="${i}" value="${esc(r.qte)}" aria-label="Quantité"><input class="q" data-rp="${i}" inputmode="decimal" value="${r.prix!=null?String(r.prix).replace('.',','):''}" placeholder="€" aria-label="Prix payé"><input type="date" data-rd="${i}" value="${esc(r.date)}" aria-label="Date de péremption de ${esc(r.nom)}"></li>`}
 function revRender(){
  const on=scanRows.filter(r=>r.on),todo=on.filter(r=>!r.date).length;
  const pk=scanRows.map((r,i)=>[r,i]).filter(([r])=>!r.vrac),vr=scanRows.map((r,i)=>[r,i]).filter(([r])=>r.vrac);
- const hd=t=>`<li class="hd"><span></span><span>${t}</span><span class="q">Quantité</span><span>Périme le</span></li>`;
+ const hd=t=>`<li class="hd"><span></span><span>${t}</span><span class="q">Quantité</span><span class="q">Prix</span><span>Périme le</span></li>`;
  $('revList').innerHTML=(pk.length?`<li class="grp"><b>Produits emballés</b><small>Recopiez la date « à consommer jusqu'au » ou « de préférence avant » de l'emballage.</small></li>`+hd('Aliment')+pk.map(([r,i])=>revRow(r,i)).join(''):'')
   +(vr.length?`<li class="grp"><b>Fruits, légumes et vrac</b><small>Sans date imprimée : durée moyenne de conservation après achat, modifiable.</small></li>`+hd('Aliment')+vr.map(([r,i])=>revRow(r,i)).join(''):'');
  $('revOk').hidden=!scanRows.length;
@@ -651,7 +688,7 @@ async function scanTicket(file){
   if($('rev').hidden)return;
   const arts=Array.isArray(r&&r.articles)?r.articles:[];
   const base=(r&&typeof r.date_ticket==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date_ticket)&&days(r.date_ticket)<=0&&days(r.date_ticket)>-60)?r.date_ticket:ymd(today());
-  scanRows=arts.filter(a=>a&&a.nom).slice(0,60).map(a=>({nom:String(a.nom).slice(0,60),qte:String(a.quantite||'').slice(0,20),date:a.vrac===true?addD(base,a.jours):'',vrac:a.vrac===true,on:a.frais!==false}));
+  scanRows=arts.filter(a=>a&&a.nom).slice(0,60).map(a=>({nom:String(a.nom).slice(0,60),qte:String(a.quantite||'').slice(0,20),prix:toPrix(a.prix),date:a.vrac===true?addD(base,a.jours):'',vrac:a.vrac===true,on:a.frais!==false}));
   const ign=Array.isArray(r&&r.ignores)?r.ignores.map(String).slice(0,30):[];
   if(!scanRows.length){$('revT').textContent='Aucun aliment trouvé';$('revMsg').textContent=(r&&r.erreur)?String(r.erreur):'Essayez avec une photo plus nette, ticket bien à plat et entier.';return}
   $('revT').textContent=scanRows.length+' aliment'+(scanRows.length>1?'s':'')+' reconnu'+(scanRows.length>1?'s':'');
@@ -673,7 +710,7 @@ async function scanLocal(file){
   if(dm){const y=dm[3].length===2?'20'+dm[3]:dm[3];const c=y+'-'+dm[2]+'-'+dm[1];if(/^\d{4}-\d{2}-\d{2}$/.test(c)&&!isNaN(parse(c))&&days(c)<=0&&days(c)>-60)base=c}
   const seen=new Set();
   for(const l of lines){const g=guessLine(l);if(!g)continue;const key=g.nom+'|'+g.qte;if(seen.has(key))continue;seen.add(key);
-   scanRows.push({nom:g.nom,qte:g.qte,date:g.vrac?addD(base,g.jours):'',vrac:g.vrac,on:g.frais})}
+   scanRows.push({prix:g.prix,nom:g.nom,qte:g.qte,date:g.vrac?addD(base,g.jours):'',vrac:g.vrac,on:g.frais})}
   if(!scanRows.length){$('revT').textContent='Aucun aliment reconnu';$('revMsg').textContent='Essayez avec une photo plus nette, prise de face, ticket bien à plat et éclairé. Vous pouvez aussi ajouter vos aliments à la main.';return}
   $('revT').textContent=scanRows.length+' aliment'+(scanRows.length>1?'s':'')+' reconnu'+(scanRows.length>1?'s':'');
   $('revMsg').textContent='Lu sur votre appareil, la photo n\'est envoyée nulle part. Vérifiez la liste, la lecture automatique peut se tromper. Indiquez la date imprimée sur chaque emballage ; pour le vrac, une durée moyenne est proposée.';
@@ -684,9 +721,9 @@ $('scanFile').onchange=e=>scanTicket(e.target.files[0]);
 $('revCancel').onclick=revClose;
 $('rev').addEventListener('click',e=>{if(e.target.id==='rev')revClose()});
 $('revList').addEventListener('input',e=>{const t=e.target,d=t.dataset;
- if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rd!==undefined){scanRows[+d.rd].date=t.value;const li=t.closest('li');if(li)li.classList.toggle('need',!t.value);revCount()}});
+ if(d.ri!==undefined){scanRows[+d.ri].on=t.checked;revRender()}else if(d.rn!==undefined)scanRows[+d.rn].nom=t.value;else if(d.rq!==undefined)scanRows[+d.rq].qte=t.value;else if(d.rp!==undefined)scanRows[+d.rp].prix=toPrix(t.value);else if(d.rd!==undefined){scanRows[+d.rd].date=t.value;const li=t.closest('li');if(li)li.classList.toggle('need',!t.value);revCount()}});
 function revCount(){const on=scanRows.filter(r=>r.on),todo=on.filter(r=>!r.date).length;$('revOk').textContent=!on.length?'Rien à ajouter':todo?`Encore ${todo} date${todo>1?'s':''} à indiquer`:`Ajouter ${on.length} aliment${on.length>1?'s':''} au frigo`;$('revOk').disabled=!on.length||todo>0}
-$('revOk').onclick=()=>{const keep=scanRows.filter(r=>r.on&&r.nom.trim()&&r.date);keep.forEach(r=>addItem(newItem(r.nom,r.qte,r.date)));revClose();
+$('revOk').onclick=()=>{const keep=scanRows.filter(r=>r.on&&r.nom.trim()&&r.date);keep.forEach(r=>addItem(newItem(r.nom,r.qte,r.date,r.prix)));revClose();
  $('toastMsg').textContent=keep.length+' aliment'+(keep.length>1?'s':'')+' ajouté'+(keep.length>1?'s':'')+' depuis le ticket';last=null;$('undo').hidden=true;$('toast').classList.add('on');clearTimeout(delItem.t);delItem.t=setTimeout(()=>{$('toast').classList.remove('on');$('undo').hidden=false},5000)};
 $('scan').hidden=false;
 (async()=>{try{if(!window.claude||!claude.use)return;const s=await claude.use('sample');if(!s)return;const l=s.limits?await s.limits():null;if(l&&!l.images)return;SAMPLE=s;$('scan').hidden=false}catch(e){}})();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Frigo anti-gaspi</title>
+<title>Jusqu'au bout · finir le frigo avant de racheter</title>
 <meta name="description" content="Notez vos aliments et leur date de péremption, cuisinez d'abord ce qui périme, et comparez les derniers prix relevés par enseigne avec Open Prices.">
 <meta name="claude:search" content="Application web anti-gaspillage avec un en-tête et un menu : on note ses aliments et leur date de péremption, ceux à finir en priorité s'affichent en haut. Elle propose des fiches recettes avec ce qu'on a, liste les ingrédients manquants et affiche un ticket de courses avec des prix indicatifs par enseigne, source et date. Style éditorial, comme un magazine de cuisine.">
 <style>
@@ -107,6 +107,14 @@ input:focus{border-color:var(--ink)}
 
 /* Recettes */
 .recBand{background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.filt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 18px}
+.filt .seg{display:flex;flex-wrap:wrap;gap:6px}
+.filt button{min-height:38px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;font-weight:500;font-size:15px}
+.filt button:hover{border-color:var(--vert)}
+.filt button[aria-pressed=true]{background:var(--vert);border-color:var(--vert);color:#fff}
+.filt .n{color:var(--mut);font-size:14px;margin-left:auto}
+.filt .raz{border:0;background:none;text-decoration:underline;color:var(--mut);padding:6px 4px;border-radius:4px}
+@media(max-width:600px){.filt{gap:8px}.filt .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:28px}.filt .seg::-webkit-scrollbar{display:none}.filt button{flex:none}.filt .n{margin-left:0}}
 .recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .rec{background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:10px}
 .pic{margin:-22px -22px 6px;aspect-ratio:16/10;overflow:hidden;background:var(--soft);border-bottom:1px solid var(--line)}.pic svg{display:block;width:100%;height:100%;transition:transform .4s}
@@ -209,7 +217,7 @@ footer .logo{color:#2b2420}footer a{color:#25613f}footer p{margin:0 0 8px}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="#accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="2" width="20" height="28" rx="3" fill="#e9462a"/><path d="M6 13h20" stroke="#fff" stroke-width="2"/><rect x="9" y="6" width="2" height="4" rx="1" fill="#fff"/><rect x="9" y="16" width="2" height="6" rx="1" fill="#fff"/><path d="M19 22c0-4 3-6 5-6 0 4-2 6-5 6z" fill="#f6c33b"/></svg>Frigo anti-gaspi</a>
+  <a class="logo" href="#accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="2" width="20" height="28" rx="3" fill="#e9462a"/><path d="M6 13h20" stroke="#fff" stroke-width="2"/><rect x="9" y="6" width="2" height="4" rx="1" fill="#fff"/><rect x="9" y="16" width="2" height="6" rx="1" fill="#fff"/><path d="M19 22c0-4 3-6 5-6 0 4-2 6-5 6z" fill="#f6c33b"/></svg>Jusqu'au bout</a>
   <nav id="nav" aria-label="Menu principal">
     <a href="#frigo">Mon frigo <b id="navN">0</b></a>
     <a href="#recettes">Recettes</a>
@@ -261,6 +269,7 @@ footer .logo{color:#2b2420}footer a{color:#25613f}footer p{margin:0 0 8px}
 <section class="band recBand" id="recettes"><div class="wrap">
   <h2>Recettes avec ce que j'ai</h2>
   <p class="kicker">En tête, celles qui utilisent ce qui périme le plus tôt. Calcul : un aliment utilisé vaut 3 points s'il périme d'ici demain, 2 d'ici 3 jours, 1 d'ici 7 jours, 0,5 au-delà ; un ingrédient manquant retire 1,5 point. Sel, poivre et huile sont supposés au placard.</p>
+  <div class="filt" id="filt" role="group" aria-label="Filtrer les recettes"></div>
   <div class="recs" id="recs"></div>
 </div></section>
 
@@ -276,7 +285,7 @@ footer .logo{color:#2b2420}footer a{color:#25613f}footer p{margin:0 0 8px}
 </main>
 
 <footer><div class="wrap">
-  <div><a class="logo" href="#accueil">Frigo anti-gaspi</a><p style="margin-top:10px">Première version. Vos aliments restent dans votre navigateur.</p></div>
+  <div><a class="logo" href="#accueil">Jusqu'au bout</a><p style="margin-top:10px">Première version. Vos aliments restent dans votre navigateur.</p></div>
   <div>
     <p>Recettes et illustrations des plats créées pour l'appli. <a href="#mentions" onclick="document.getElementById('mentions').open=true">Mentions légales et confidentialité</a>. Prix : <a href="https://prices.openfoodfacts.org">Open Prices</a>, un projet <a href="https://world.openfoodfacts.org">Open Food Facts</a>, données sous licence <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>. Vous pouvez y ajouter vos propres relevés.</p>
     <p>Prix indicatifs, à vérifier en magasin. Aucune enseigne n'est favorisée.</p>
@@ -297,7 +306,7 @@ footer .logo{color:#2b2420}footer a{color:#25613f}footer p{margin:0 0 8px}
 </div></footer>
 
 <div class="sheet" id="recView" hidden role="dialog" aria-modal="true" aria-labelledby="rvTitle">
-  <div class="sbar"><div class="wrap"><button class="back" id="rvBack" type="button">← Retour aux recettes</button><span class="logo" style="font-size:17px">Frigo anti-gaspi</span></div></div>
+  <div class="sbar"><div class="wrap"><button class="back" id="rvBack" type="button">← Retour aux recettes</button><span class="logo" style="font-size:17px">Jusqu'au bout</span></div></div>
   <div id="rvBody"></div>
 </div>
 <div class="rev" id="rev" hidden role="dialog" aria-modal="true" aria-labelledby="revT"><div class="revBox">
@@ -498,6 +507,24 @@ function binHTML(bin){const m=moisJ();
  ${bin.map(i=>{const x=valeur(i);if(i.id===editId)return '';return `<div class="it"><span class="d x">${-days(i.date)} j de trop</span><div><b>${esc(i.nom)}</b><small>Périmé depuis le ${fdate(i.date)}${i.qte?' · '+esc(i.qte):''}</small></div><span class="q pv">${x.est===null?'prix ?':(x.est?'≈ ':'')+eurs(x.v)}</span><span class="acts"><button class="del" data-edit="${esc(i.id)}" aria-label="Changer la date de ${esc(i.nom)}">Modifier</button><button class="del jet" data-jet="${esc(i.id)}" aria-label="Jeter ${esc(i.nom)}">Jeté</button></span></div>`}).join('')}
  ${bin.some(i=>i.id===editId)?bin.filter(i=>i.id===editId).map(i=>editHTML(i)).join(''):''}
  <p class="binTip">Date « de préférence avant » (DDM) dépassée ? Le produit reste souvent bon : vérifiez l'aspect et l'odeur, puis corrigez la date avec « Modifier ».${m.n?` Ce mois-ci : ${eurs(m.v)} déjà jetés.`:''}</p></div>`}
+const VIANDE=new Set(['lardons','poulet','thon','jambon']);
+const KIND=ix=>[7,8,9,10,13].includes(ix)?'Dessert ou goûter':[5,16].includes(ix)?'Soupe':ix===11?'Salade':'Plat';
+const KGRP={plat:ix=>KIND(ix)==='Plat',leger:ix=>['Soupe','Salade'].includes(KIND(ix)),sucre:ix=>KIND(ix)==='Dessert ou goûter'};
+const toMin=t=>{let m=0;String(t).replace(/(\d+)\s*h/g,(_,h)=>{m+=60*h});String(t).replace(/(\d+)\s*min/g,(_,x)=>{m+=+x});return m};
+const MINS=ix=>DET[ix]?toMin(DET[ix][1])+toMin(DET[ix][2]):99;
+let FL;try{FL=JSON.parse(localStorage.getItem('frigo.filtres.v1'))||{}}catch(e){FL={}}
+const FTOG=[['rapide','30 min max'],['vege','Végétarien'],['facile','Très facile'],['complet','Rien à acheter']];
+function filtOk(x){const ix=x.ix;
+ if(FL.type&&KGRP[FL.type]&&!KGRP[FL.type](ix))return false;
+ if(FL.rapide&&MINS(ix)>30)return false;
+ if(FL.vege&&x.r[1].some(g=>VIANDE.has(g)))return false;
+ if(FL.facile&&!(DET[ix]&&DET[ix][4]==='Très facile'))return false;
+ if(FL.complet&&x.miss.length)return false;
+ return true}
+function filtHTML(n,tot){const act=FL.type||FTOG.some(([k])=>FL[k]);
+ return `<div class="seg">${[['','Toutes'],['plat','Plats'],['leger','Soupes et salades'],['sucre','Desserts et goûters']].map(([k,l])=>`<button type="button" data-ft="${k}" aria-pressed="${(FL.type||'')===k}">${l}</button>`).join('')}</div>
+ <div class="seg">${FTOG.map(([k,l])=>`<button type="button" data-fk="${k}" aria-pressed="${!!FL[k]}">${l}</button>`).join('')}</div>
+ <span class="n">${act?`${n} sur ${tot} recette${tot>1?'s':''}`:`${tot} recette${tot>1?'s':''}`}${act?` <button type="button" class="raz" data-fraz="1">Effacer les filtres</button>`:''}</span>`}
 function render(){
  const list=[...items].sort((a,b)=>a.date.localeCompare(b.date));
  const soon=list.filter(i=>{const d=days(i.date);return d>=0&&d<=3});
@@ -520,13 +547,13 @@ function render(){
  const have=HAVE={};for(const i of items){if(!i.ing)continue;const d=days(i.date);if(d<0)continue;if(!(i.ing in have)||d<have[i.ing])have[i.ing]=d}
  const scored=RECS.map((r,ix)=>{const used=r[1].filter(g=>g in have),miss=r[1].filter(g=>!(g in have));
   return{r,ix,used,miss,s:used.reduce((a,g)=>a+weight(have[g]),0)-1.5*miss.length}}).filter(x=>x.used.length).sort((a,b)=>b.s-a.s||a.miss.length-b.miss.length);
- $('recs').innerHTML=scored.length?scored.map(x=>{const on=sel.includes(x.ix);const urg=x.used.filter(g=>have[g]<=3).length;
-  const kind=[7,8,9,10,13].includes(x.ix)?'Dessert ou goûter':[5,16].includes(x.ix)?'Soupe':x.ix===11?'Salade':'Plat';
-  return `<article class="rec${on?' sel':''}"><div class="pic" data-open="${x.ix}">${ART(x.ix)}</div><div class="cat">${kind}</div><h3 data-open="${x.ix}">${esc(x.r[0])}</h3>
+ const shown=scored.filter(filtOk);$('filt').innerHTML=scored.length?filtHTML(shown.length,scored.length):'';$('filt').hidden=!scored.length;
+ $('recs').innerHTML=!scored.length?`<div class="empty" style="grid-column:1/-1;background:var(--bg)">Ajoutez des aliments au frigo pour voir des recettes.</div>`:!shown.length?`<div class="empty" style="grid-column:1/-1;background:var(--bg)">Aucune recette ne correspond à ces filtres. <button type="button" class="raz" data-fraz="1" style="display:block;margin:12px auto 0">Effacer les filtres</button></div>`:shown.map(x=>{const on=sel.includes(x.ix);const urg=x.used.filter(g=>have[g]<=3).length;
+  const kind=KIND(x.ix),mn=MINS(x.ix);
+  return `<article class="rec${on?' sel':''}"><div class="pic" data-open="${x.ix}">${ART(x.ix)}</div><div class="cat">${kind}${mn<99?` · ${mn<60?mn+' min':Math.floor(mn/60)+' h'+(mn%60?' '+String(mn%60).padStart(2,'0'):'')}`:''}</div><h3 data-open="${x.ix}">${esc(x.r[0])}</h3>
   <div class="meta">${x.used.length} ingrédient${x.used.length>1?'s':''} sur ${x.r[1].length} au frigo${urg?` · <b>${urg} à finir vite</b>`:''}</div>
   <ul class="ings">${x.r[1].map(g=>g in have?`<li class="ok${have[g]<=3?' urg':''}">${ING[g][0]}</li>`:`<li class="no">${ING[g][0]}</li>`).join('')}</ul>
-  <div class="recBtns"><button class="see" data-open="${x.ix}">Voir la recette</button>${x.miss.length?`<button class="cook" data-cook="${x.ix}">${on?'✓ Dans les courses':'Ajouter aux courses'}</button>`:''}</div></article>`}).join('')
-  :`<div class="empty" style="grid-column:1/-1;background:var(--bg)">Ajoutez des aliments au frigo pour voir des recettes.</div>`;
+  <div class="recBtns"><button class="see" data-open="${x.ix}">Voir la recette</button>${x.miss.length?`<button class="cook" data-cook="${x.ix}">${on?'✓ Dans les courses':'Ajouter aux courses'}</button>`:''}</div></article>`}).join('');
  const need=[...new Set(sel.flatMap(ix=>RECS[ix]?RECS[ix][1]:[]).filter(g=>!(g in have)))];
  $('navC').textContent=need.length;
  loadShop(need,sel.length);
@@ -593,6 +620,9 @@ function showRec(){
 }
 $('rvBack').onclick=()=>{location.hash='recettes'};
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('rev').hidden)revClose();else if(!$('recView').hidden)location.hash='recettes'});
+$('recettes').addEventListener('click',e=>{const t=e.target.closest('[data-ft],[data-fk],[data-fraz]');if(!t)return;
+ if(t.dataset.fraz)FL={};else if(t.dataset.fk)FL[t.dataset.fk]=!FL[t.dataset.fk];else FL.type=t.dataset.ft||'';
+ try{localStorage.setItem('frigo.filtres.v1',JSON.stringify(FL))}catch(e){}render()});
 window.addEventListener('hashchange',showRec);
 
 async function updItem(it){if(db){try{await col().doc(it.id).set(it);return}catch(e){}}items=items.map(x=>x.id===it.id?it:x);saveLocal();render()}

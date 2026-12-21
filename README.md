@@ -1,4 +1,4 @@
-# Frigo anti-gaspi
+# Jusqu'au bout
 
 Petite application web pour limiter le gaspillage alimentaire :
 
